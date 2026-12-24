@@ -164,6 +164,7 @@
         <label>الباسورد</label>
         <input id="fPass" type="password" autocomplete="current-password" dir="ltr" placeholder="٦ حروف على الأقل" />
         <button class="primary" type="submit" id="authBtn">دخول</button>
+        <p class="muted" style="margin:10px 0 0;font-size:12px;text-align:center">نسيت الباسورد؟ كلمنا وهنعملك واحد جديد على طول، من غير إيميل.</p>
         <div id="authMsg"></div>
       </form>
     </div>
@@ -647,6 +648,10 @@ function renderAdmin() {
       const n2 = el('div'); n2.appendChild(el('b', null, String(collected))); n2.appendChild(el('span', 'sub', 'جنيه محصّل')); nums.appendChild(n2);
       if (avg) { const n3 = el('div'); n3.appendChild(el('b', null, avg.toFixed(1) + ' ★')); n3.appendChild(el('span', 'sub', 'التقييم')); nums.appendChild(n3); }
       body.appendChild(nums);
+      const pr = el('button', 'chip', 'باسورد جديد');
+      pr.style.cssText = 'margin-top:8px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;font-size:12px';
+      pr.addEventListener('click', () => resetPassword(p.id, p.name || 'السواق'));
+      body.appendChild(pr);
       card.appendChild(body);
       dl.appendChild(card);
     });
@@ -752,6 +757,10 @@ function renderVoices() {
     });
     row.appendChild(save);
 
+    const pw = el('button', 'chip', 'باسورد جديد');
+    pw.addEventListener('click', () => resetPassword(v.user_id, v.name || 'المستخدم'));
+    row.appendChild(pw);
+
     [['called', 'اتكلمت'], ['no_answer', 'مش رد'], ['call_again', 'عايز يتكلم تاني']].forEach(([key, label]) => {
       const b = el('button', 'chip' + (v.status === key ? ' on' : ''), label);
       b.addEventListener('click', async () => {
@@ -795,6 +804,16 @@ async function loadVoices() {
     };
   });
   renderVoices();
+}
+
+async function resetPassword(userId, name) {
+  if (!confirm('تعمل باسورد جديد لـ ' + name + '؟ الباسورد القديم هيبطّل شغل.')) return;
+  const { data, error } = await sb.functions.invoke('admin-reset-password', { body: { user_id: userId } });
+  if (error || !data || !data.password) {
+    alert('مش قادر أعمله باسورد جديد: ' + (error ? error.message : (data && data.error) || 'خطأ غير معروف'));
+    return;
+  }
+  alert('الباسورد الجديد لـ ' + name + ':\n\n' + data.password + '\n\nاقراه عليه في التليفون، وقوله يغيّره بعد ما يدخل.');
 }
 
 function csvDownload(name, header, rows) {
