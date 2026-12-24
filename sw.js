@@ -1,5 +1,5 @@
 /* تكتك — service worker */
-const VERSION = 'tuktuk-v1';
+const VERSION = 'tuktuk-v2';
 const SHELL = [
   './',
   'index.html',
@@ -8,6 +8,9 @@ const SHELL = [
   'js/data.js',
   'js/map.js',
   'js/sim.js',
+  'js/analytics.js',
+  'js/ledger.js',
+  'js/admin.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png'

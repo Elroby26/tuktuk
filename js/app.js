@@ -6,6 +6,9 @@ import {
 } from './data.js';
 import * as M from './map.js';
 import { buildRoute, Mover } from './sim.js';
+import * as A from './analytics.js';
+import * as L from './ledger.js';
+import { openSignup, mountAdmin } from './admin.js';
 
 const app = document.getElementById('app');
 const sheet = document.getElementById('sheet');
@@ -168,7 +171,7 @@ function riderView() {
 function viewPick() {
   return `
   <div class="grabber"></div>
-  <h1 class="h1">رايح فين؟</h1>
+  <h1 class="h1">${(() => { const p = A.profile(); return p ? `رايح فين يا ${p.name.split(' ')[0]}؟` : 'رايح فين؟'; })()}</h1>
   <p class="sub">حدد مشوارك وحدد السعر اللي يناسبك — والسواق يقبل أو يفاوضك.</p>
 
   <div class="where">
@@ -461,6 +464,7 @@ function resetRider() {
 }
 
 function requestTuk() {
+  A.log('posted');
   S.phase = 'searching';
   S.searchUntil = performance.now() + rand(3200, 6000);
   render();
@@ -493,6 +497,7 @@ function resolveSearch() {
 }
 
 async function startPickup(driver, price, driverPos) {
+  A.log('accepted');
   S.driver = driver;
   S.fare = price;
   S.offer = null;
@@ -533,17 +538,22 @@ function finishTrip() {
 }
 
 function saveRating() {
-  const trip = {
+  const now = L.nowParts();
+  L.addTrip({
     id: 't' + Date.now(),
-    at: new Date().toISOString(),
+    ...now,
+    from: 'موقعك الحالي',
     to: S.dest.name,
     km: +S.km.toFixed(1),
     fare: S.fare,
     driver: S.driver.name,
+    driverPhone: '',
+    stand: S.driver.tuk || '',
+    channel: 'app',
     rating: S.rating
-  };
-  S.trips = [trip, ...S.trips].slice(0, 30);
-  store.set('trips', S.trips);
+  });
+  A.log('completed');
+  S.trips = L.trips();
   S.phase = 'rated';
   render();
   toast('المشوار اتسجل ✓');
@@ -910,6 +920,9 @@ document.getElementById('badge-demo').addEventListener('click', () => openInfo()
 
 modal.addEventListener('click', (e) => {
   if (e.target === modal || e.target.closest('[data-close-modal]')) modal.hidden = true;
+  const info = e.target.closest('[data-info]')?.dataset.info;
+  if (info === 'admin') { modal.hidden = true; mountAdmin({ root: document.getElementById('admin'), onClose: () => render() }); }
+  if (info === 'signup') { openSignup({ modal, body: modalBody, onSaved: () => render() }); }
 });
 
 function openInfo() {
@@ -919,7 +932,11 @@ function openInfo() {
     <p><b>اللي شغال فعلاً:</b> الخريطة، حساب المسافة والسعر، اختيار المكان من الخريطة أو بالبحث، طلب المشوار، متابعة حركة السواق، حساب المشوار وتقييمه.</p>
     <p><b>اللي محاكاة:</b> السواقين والركاب في النسخة دي برنامج مش ناس حقيقية، ومفيش فلوس بتتحول ولا اتصال تليفوني. المسافات والأسعار تقديرية.</p>
     <p><b>الخطوة الجاية:</b> سيرفر حقيقي (Supabase أو Firebase)، تسجيل سواقين برقم الموبايل والبطاقة، دفع كاش ومحفظة، وإشعارات.</p>
-    <p class="tiny">بيانات الخريطة © OpenStreetMap contributors</p>`;
+    <p class="tiny">بيانات الخريطة © OpenStreetMap contributors</p>
+    <div class="row" style="gap:8px;margin-top:10px">
+      <button type="button" class="btn btn-sm" data-info="admin">لوحة التشغيل</button>
+      ${A.profile() ? '' : '<button type="button" class="btn btn-line btn-sm" data-info="signup">سجّل حسابك</button>'}
+    </div>`;
   modal.hidden = false;
 }
 
@@ -1004,6 +1021,7 @@ async function applyShot(shot) {
 /* ---------------- بدء التشغيل ---------------- */
 
 async function boot() {
+  if (!new URLSearchParams(location.search).has('admin')) A.session();
   M.initMap((pt) => {
     if (S.mode !== 'rider' || S.phase !== 'pick') return;
     const near = nearestPlace(pt);
@@ -1015,8 +1033,15 @@ async function boot() {
   syncMap();
   render();
 
-  const shot = new URLSearchParams(location.search).get('shot');
+  const params = new URLSearchParams(location.search);
+  const shot = params.get('shot');
   if (shot) await applyShot(shot);
+
+  if (params.has('admin')) {
+    mountAdmin({ root: document.getElementById('admin'), onClose: () => {} });
+  } else if (!A.profile()) {
+    setTimeout(() => openSignup({ modal, body: modalBody, onSaved: () => render() }), 900);
+  }
 
   requestAnimationFrame(loop);
 
