@@ -52,6 +52,7 @@ const S = {
   counterPending: false,
   nextReqAt: 0,
   duty: store.get('duty', true),
+  installEvent: null,
   earnings: store.get('earnings', 0),
   trips: store.get('trips', [])
 };
@@ -186,6 +187,7 @@ function viewPick() {
     <button type="button" class="chip" data-place="souq">السوق</button>
   </div>
 
+  ${installBanner()}
   <div class="places" id="places">${placesList()}</div>
   <p class="foot">أماكن دمنهور تقديرية للنسخة التجريبية • بيانات الخريطة © OpenStreetMap</p>`;
 }
@@ -756,6 +758,15 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const inst = e.target.closest('[data-install]');
+  if (inst) {
+    const what = inst.dataset.install;
+    if (what === 'open') openInstall();
+    if (what === 'share') shareLink();
+    if (what === 'now') promptInstall();
+    return;
+  }
+
   const placeBtn = e.target.closest('[data-place]');
   if (placeBtn) { choosePlace(placeBtn.dataset.place); return; }
 
@@ -922,6 +933,7 @@ modal.addEventListener('click', (e) => {
   if (e.target === modal || e.target.closest('[data-close-modal]')) modal.hidden = true;
   const info = e.target.closest('[data-info]')?.dataset.info;
   if (info === 'admin') { modal.hidden = true; mountAdmin({ root: document.getElementById('admin'), onClose: () => render() }); }
+  if (info === 'install') { openInstall(); }
   if (info === 'signup') { openSignup({ modal, body: modalBody, onSaved: () => render() }); }
 });
 
@@ -934,7 +946,8 @@ function openInfo() {
     <p><b>الخطوة الجاية:</b> سيرفر حقيقي (Supabase أو Firebase)، تسجيل سواقين برقم الموبايل والبطاقة، دفع كاش ومحفظة، وإشعارات.</p>
     <p class="tiny">بيانات الخريطة © OpenStreetMap contributors</p>
     <div class="row" style="gap:8px;margin-top:10px">
-      <button type="button" class="btn btn-sm" data-info="admin">لوحة التشغيل</button>
+      <button type="button" class="btn btn-sm" data-info="install">ثبّت التطبيق</button>
+      <button type="button" class="btn btn-line btn-sm" data-info="admin">لوحة التشغيل</button>
       ${A.profile() ? '' : '<button type="button" class="btn btn-line btn-sm" data-info="signup">سجّل حسابك</button>'}
     </div>`;
   modal.hidden = false;
@@ -1018,9 +1031,92 @@ async function applyShot(shot) {
   }
 }
 
+
+/* ---------------- التثبيت والمشاركة ---------------- */
+
+const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () =>
+  window.matchMedia('(display-mode: standalone)').matches ||
+  window.navigator.standalone === true;
+
+function shareLink() {
+  const url = location.origin + location.pathname;
+  if (navigator.share) {
+    navigator.share({ title: 'تكتك — مشاوير دمنهور', text: 'اطلب تكتك وحدد سعرك', url }).catch(() => {});
+  } else {
+    navigator.clipboard?.writeText(url).then(
+      () => toast('اللينك اتنسخ — ابعته لأي حد'),
+      () => toast('اللينك: ' + url)
+    );
+  }
+}
+
+function openInstall() {
+  const canPrompt = !!S.installEvent;
+  const ios = isIOS();
+  const already = isStandalone();
+  const steps = ios
+    ? `<ol class="steps">
+         <li>افتح اللينك في <b>سافاري</b> (مش جوه فيسبوك ولا انستجرام).</li>
+         <li>دوس زرار <b>المشاركة</b> (المربع اللي فوقه سهم) تحت في الشاشة.</li>
+         <li>اختار <b>«إضافة إلى الشاشة الرئيسية»</b> ثم <b>«إضافة»</b>.</li>
+         <li>هتلاقي أيقونة تكتك على شاشتك زي أي أبليكيشن.</li>
+       </ol>`
+    : `<ol class="steps">
+         <li>افتح اللينك في <b>كروم</b>.</li>
+         <li>دوس على النقط التلاتة <b>⋮</b> فوق.</li>
+         <li>اختار <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.</li>
+         <li>أكّد <b>«تثبيت»</b>.</li>
+       </ol>`;
+
+  modalBody.innerHTML = `
+    <h3>ثبّت تكتك على موبايلك</h3>
+    <p>التطبيق بيتثبت زي أي أبليكيشن، بيفتح على الشاشة الكاملة، وبيشتغل من غير نت للخريطة اللي اتفتحت قبل كده.</p>
+    ${already
+      ? '<p><b>التطبيق متثبت عندك خلاص ✓</b></p>'
+      : canPrompt
+        ? '<button type="button" class="btn" data-install="now">ثبّت التطبيق دلوقتي</button><p class="tiny" style="text-align:center;margin:10px 0">أو من قائمة المتصفح:</p>' + steps
+        : steps}
+    <button type="button" class="btn btn-line mt8" data-install="share">ابعت اللينك لحد</button>
+    <p class="foot">لينك واحد بس: ${location.origin + location.pathname}</p>`;
+  modal.hidden = false;
+}
+
+async function promptInstall() {
+  const e = S.installEvent;
+  if (!e) { toast('من قائمة المتصفح: تثبيت التطبيق'); return; }
+  e.prompt();
+  const choice = await e.userChoice.catch(() => null);
+  S.installEvent = null;
+  if (choice?.outcome === 'accepted') { toast('اتثبت ✓'); modal.hidden = true; }
+  else toast('تقدر تثبته في أي وقت من زرار (i)');
+}
+
+function installBanner() {
+  if (isStandalone()) return '';
+  if (store.get('installDismissed', false)) return '';
+  if (S.phase !== 'pick') return '';
+  return `<button type="button" class="install-bar" data-install="open">
+    <span class="ib-ico">⬇</span>
+    <span class="ib-txt"><b>ثبّت تكتك على موبايلك</b><i>يفتح زي أي أبليكيشن، ومن غير متجر</i></span>
+    <span class="ib-go">تثبيت</span>
+  </button>`;
+}
+
 /* ---------------- بدء التشغيل ---------------- */
 
 async function boot() {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    S.installEvent = e;
+    render();
+  });
+  window.addEventListener('appinstalled', () => {
+    S.installEvent = null;
+    store.set('installDismissed', true);
+    toast('اتثبت ✓ افتحه من شاشتك');
+  });
+
   if (!new URLSearchParams(location.search).has('admin')) A.session();
   M.initMap((pt) => {
     if (S.mode !== 'rider' || S.phase !== 'pick') return;
@@ -1040,7 +1136,9 @@ async function boot() {
   if (params.has('admin')) {
     mountAdmin({ root: document.getElementById('admin'), onClose: () => {} });
   } else if (!A.profile()) {
-    setTimeout(() => openSignup({ modal, body: modalBody, onSaved: () => render() }), 900);
+    setTimeout(() => {
+      if (modal.hidden) openSignup({ modal, body: modalBody, onSaved: () => render() });
+    }, 900);
   }
 
   requestAnimationFrame(loop);

@@ -1,5 +1,5 @@
 /* تكتك — service worker */
-const VERSION = 'tuktuk-v2';
+const VERSION = 'tuktuk-v3';
 const SHELL = [
   './',
   'index.html',

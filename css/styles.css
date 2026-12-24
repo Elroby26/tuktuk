@@ -628,3 +628,22 @@ h1, h2, h3, p { margin: 0; }
   font-family: inherit; font-size: 14px; font-weight: 700; background: #fff; color: var(--ink); outline: none;
 }
 .field input:focus, .field select:focus { border-color: var(--ink); }
+
+/* ---------- التثبيت ---------- */
+.install-bar {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  margin-top: 12px; padding: 10px 12px;
+  border: 1.5px dashed #d9d2c4; background: #fbf9f4; border-radius: 16px;
+  font-family: inherit; text-align: right;
+}
+.ib-ico {
+  width: 34px; height: 34px; border-radius: 11px; flex: none;
+  background: var(--brand); color: #1b1300;
+  display: grid; place-items: center; font-size: 15px; font-weight: 900;
+}
+.ib-txt { flex: 1; display: flex; flex-direction: column; line-height: 1.4; }
+.ib-txt b { font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.ib-txt i { font-size: 10.5px; font-style: normal; color: var(--muted); font-weight: 600; }
+.ib-go { font-size: 11.5px; font-weight: 900; background: var(--ink); color: #fff; padding: 7px 11px; border-radius: 999px; }
+.steps { margin: 10px 0; padding-inline-start: 20px; }
+.steps li { font-size: 12.5px; line-height: 1.95; color: #3b4250; font-weight: 600; margin-bottom: 3px; }
