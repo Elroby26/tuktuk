@@ -484,7 +484,7 @@ function cairoDay(iso) {
 let usageRows = [];
 function renderUsage(rides, profs, daily) {
   const days = {};
-  const bump = (d, k) => { if (!d) return; days[d] = days[d] || { signups_rider: 0, signups_driver: 0, posted: 0, accepted: 0, finished: 0, cancelled: 0 }; days[d][k]++; };
+  const bump = (d, k) => { if (!d) return; days[d] = days[d] || { opens: 0, devices: 0, signups_rider: 0, signups_driver: 0, posted: 0, accepted: 0, finished: 0, cancelled: 0 }; days[d][k]++; };
   profs.forEach((p) => bump(cairoDay(p.created_at), p.role === 'driver' ? 'signups_driver' : 'signups_rider'));
   rides.forEach((r) => {
     bump(cairoDay(r.created_at), 'posted');
