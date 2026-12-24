@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>تكتك — مشاوير دمنهور بسعرك</title>
+<meta name="description" content="تكتك: اطلب تكتك في دمنهور وحدد السعر بنفسك. السواق يقبل أو يفاوضك، وتتابع وصوله على الخريطة." />
+<meta name="theme-color" content="#14181F" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="تكتك" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="icon" href="icons/icon-192.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<div id="app" data-mode="rider" data-phase="pick">
+  <div id="map" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="26" height="26">
+          <path d="M10 40h44a4 4 0 0 0 4-4v-8a6 6 0 0 0-6-6H22l-8 8H8a4 4 0 0 0-4 4v2a4 4 0 0 0 4 4z" fill="#14181F"/>
+          <rect x="26" y="25" width="14" height="10" rx="2" fill="#FFC22E"/>
+          <circle cx="19" cy="44" r="5" fill="#14181F"/><circle cx="19" cy="44" r="2" fill="#FFC22E"/>
+          <circle cx="47" cy="44" r="5" fill="#14181F"/><circle cx="47" cy="44" r="2" fill="#FFC22E"/>
+        </svg>
+      </span>
+      <span class="brand-text"><b>تكتك</b><i>دمنهور</i></span>
+    </div>
+
+    <div class="mode-switch" role="tablist" aria-label="وضع الاستخدام">
+      <button type="button" role="tab" data-set-mode="rider" class="is-on">راكب</button>
+      <button type="button" role="tab" data-set-mode="driver">سواق</button>
+    </div>
+  </header>
+
+  <div class="map-fabs">
+    <button type="button" class="fab" id="btn-locate" title="رجّع الخريطة لموقعي" aria-label="موقعي">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+      </svg>
+    </button>
+    <button type="button" class="fab" id="btn-info" title="عن التطبيق" aria-label="عن التطبيق">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="badges">
+    <span class="badge badge-demo" id="badge-demo">نسخة تجريبية</span>
+    <span class="badge badge-offline" id="badge-offline" hidden>أوفلاين</span>
+  </div>
+
+  <section id="sheet" class="sheet" aria-live="polite"></section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button type="button" class="modal-x" data-close-modal aria-label="إغلاق">✕</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
