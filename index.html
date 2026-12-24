@@ -726,7 +726,8 @@ function renderVoices() {
     const save = el('button', 'ghost', 'حفظ الملاحظة');
     save.addEventListener('click', async () => {
       save.disabled = true;
-      const { error } = await sb.from('contact_notes').upsert({ user_id: v.user_id, note: ta.value.trim(), status: v.status || null, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      v.note = ta.value.trim();
+      const { error } = await sb.from('contact_notes').upsert({ user_id: v.user_id, note: v.note, status: v.status || null, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
       save.disabled = false;
       if (error) { alert(error.message); return; }
       save.textContent = 'اتحفظت ✓';
@@ -737,7 +738,8 @@ function renderVoices() {
     [['called', 'اتكلمت'], ['no_answer', 'مش رد'], ['call_again', 'عايز يتكلم تاني']].forEach(([key, label]) => {
       const b = el('button', 'chip' + (v.status === key ? ' on' : ''), label);
       b.addEventListener('click', async () => {
-        const { error } = await sb.from('contact_notes').upsert({ user_id: v.user_id, note: ta.value.trim(), status: key, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+        v.note = ta.value.trim();
+        const { error } = await sb.from('contact_notes').upsert({ user_id: v.user_id, note: v.note, status: key, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
         if (!error) { v.status = key; renderVoices(); }
       });
       row.appendChild(b);
