@@ -419,7 +419,7 @@ function viewDriverDone() {
   <div class="grabber"></div>
   <div class="earnings">
     <div><span>إيراد النهارده</span><b>${fmt(S.earnings)} ج.م</b></div>
-    <div style="text-align:left"><span>آخر مشوار</span><b>+${fmt(r.fare)} ج.م</b></div>
+    <div style="text-align:left"><span>آخر مشوار</span><b>${fmt(r.fare)} ج.م</b></div>
   </div>
   <h2 class="h2 mt16">تمام، المشوار خلص</h2>
   <p class="sub">${r.passenger.name} • ${r.dest.name} • ${r.km.toFixed(1)} كم</p>
