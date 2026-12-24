@@ -63,6 +63,31 @@
   .sheetcard h3{margin:0 0 8px;font-size:16px}
   .steps{margin:10px 0;padding-inline-start:20px;font-size:14px;line-height:1.9}
   .steps b{font-weight:800}
+  /* لوحة الأدمن */
+  .daychips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch}
+  .daychip{white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:7px 14px;background:#fff;font-size:13px;color:var(--ink);font-weight:600}
+  .daychip.on{background:var(--gold);border-color:var(--gold);font-weight:800}
+  .kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kpi{background:#fbfbfc;border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px;min-width:0}
+  .kpi b{display:block;font-size:24px;line-height:1.15;font-weight:800}
+  .kpi span{display:block;font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+  .kpi.gold{background:#fffaeb;border-color:#fde68a}
+  .tripcard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+  .tripcard .thead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+  .tripcard .route{font-size:14px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+  .tripcard .route i{font-style:normal;color:var(--muted);font-weight:400}
+  .tripcard .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:12px;color:var(--muted)}
+  .tripcard .meta span{background:#f3f4f6;border-radius:8px;padding:3px 8px}
+  .fare-big{font-size:16px;font-weight:800;white-space:nowrap}
+  .drv{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px;background:#fff}
+  .drv .ava{width:38px;height:38px;border-radius:50%;background:#111827;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex:0 0 auto}
+  .drv .body{min-width:0;flex:1}
+  .drv .nm{font-weight:800;font-size:14px;overflow-wrap:anywhere}
+  .drv .sub{font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+  .drv .nums{display:flex;gap:12px;margin-top:8px;font-size:12px}
+  .drv .nums b{font-size:14px;display:block}
+  .empty{border:1px dashed var(--line);border-radius:14px;padding:18px 14px;text-align:center;color:var(--muted);font-size:13px}
+  .csvrow{display:flex;flex-direction:column;gap:8px}
 </style>
 </head>
 <body>
@@ -167,16 +192,24 @@
   <!-- الأدمن -->
   <section id="admin" class="hidden">
     <div class="card">
-      <h2>أرقام الاستخدام (من السيرفر)</h2>
-      <p class="muted">أعداد فقط، من غير أي بيانات شخصية: فتحات وأجهزة (معرّف عشوائي على كل جهاز)، تسجيلات، طلبات، رحلات خلصت.</p>
-      <div style="overflow:auto;margin-top:8px"><table id="usageTable"></table></div>
-      <button class="ghost" id="usageCsv">تحميل أرقام الاستخدام CSV</button>
+      <h2>أرقام اليوم</h2>
+      <div class="daychips" id="dayChips"></div>
+      <div class="kpi-grid" id="kpiGrid"></div>
     </div>
     <div class="card">
-      <h2>السجل الكامل (من السيرفر)</h2>
-      <div id="adminCounts" class="muted"></div>
-      <div style="overflow:auto;margin-top:10px"><table id="adminTable"></table></div>
-      <button class="ghost" id="csvBtn">تحميل CSV</button>
+      <h2>السواقين</h2>
+      <div id="driversList"></div>
+    </div>
+    <div class="card">
+      <h2>المشاوير</h2>
+      <div id="tripsList"></div>
+    </div>
+    <div class="card">
+      <h2>تنزيل البيانات</h2>
+      <div class="csvrow">
+        <button class="primary" id="csvRides" style="margin-top:0">تنزيل المشاوير CSV</button>
+        <button class="ghost" id="csvUsage">تنزيل الأرقام CSV</button>
+      </div>
       <div id="adminMsg"></div>
     </div>
   </section>
@@ -477,75 +510,163 @@ async function loadDriver() {
 }
 
 /* ---------- الأدمن ---------- */
-function cairoDay(iso) {
-  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
-}
+const AR_DAY = (d) => new Date(d + 'T12:00:00').toLocaleDateString('ar-EG', { day: '2-digit', month: '2-digit' });
+const todayKey = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+const cairoDay = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 
-let usageRows = [];
-function renderUsage(rides, profs, daily) {
+let adminState = { rides: [], profs: [], days: {}, day: null };
+
+function buildDays(rides, profs, daily) {
   const days = {};
-  const bump = (d, k) => { if (!d) return; days[d] = days[d] || { opens: 0, devices: 0, signups_rider: 0, signups_driver: 0, posted: 0, accepted: 0, finished: 0, cancelled: 0 }; days[d][k]++; };
+  const blank = () => ({ opens: 0, devices: 0, signups_rider: 0, signups_driver: 0, posted: 0, accepted: 0, finished: 0, cancelled: 0, collected: 0 });
+  const bump = (d, k, v) => { if (!d) return; days[d] = days[d] || blank(); days[d][k] += (v === undefined ? 1 : v); };
   profs.forEach((p) => bump(cairoDay(p.created_at), p.role === 'driver' ? 'signups_driver' : 'signups_rider'));
   rides.forEach((r) => {
     bump(cairoDay(r.created_at), 'posted');
     if (r.accepted_at) bump(cairoDay(r.accepted_at), 'accepted');
-    if (r.finished_at) bump(cairoDay(r.finished_at), 'finished');
+    if (r.finished_at) { bump(cairoDay(r.finished_at), 'finished'); bump(cairoDay(r.finished_at), 'collected', Number(r.fare) || 0); }
     if (r.status === 'cancelled') bump(cairoDay(r.created_at), 'cancelled');
   });
   (daily || []).forEach((row) => {
-    const d = row.day;
-    days[d] = days[d] || { opens: 0, devices: 0, signups_rider: 0, signups_driver: 0, posted: 0, accepted: 0, finished: 0, cancelled: 0 };
-    if (row.kind === 'open') { days[d].opens += Number(row.total); days[d].devices += Number(row.devices); }
+    if (row.kind === 'open') { bump(row.day, 'opens', Number(row.total) || 0); bump(row.day, 'devices', Number(row.devices) || 0); }
   });
-  Object.keys(days).forEach((d) => { const o = days[d]; o.opens = o.opens || 0; o.devices = o.devices || 0; });
-  const cols = ['opens', 'devices', 'signups_rider', 'signups_driver', 'posted', 'accepted', 'finished', 'cancelled'];
-  usageRows = Object.keys(days).sort().reverse().map((d) => Object.assign({ day: d }, days[d]));
-  const t = $('#usageTable'); t.innerHTML = '';
-  const head = el('tr');
-  ['اليوم', 'فتحات', 'أجهزة', 'تسجيل راكب', 'تسجيل سواق', 'طلبات', 'مقبولة', 'خلصت', 'ملغية'].forEach((x) => head.appendChild(el('th', null, x)));
-  t.appendChild(head);
-  usageRows.slice(0, 30).forEach((row) => {
-    const tr = el('tr');
-    [row.day].concat(cols.map((c) => row[c])).forEach((v) => tr.appendChild(el('td', null, String(v))));
-    t.appendChild(tr);
+  return days;
+}
+
+function renderAdmin() {
+  const { rides, profs, days } = adminState;
+  const day = adminState.day || todayKey();
+  const t = todayKey();
+
+  // شرائح الأيام
+  const keys = Object.keys(days);
+  if (!keys.includes(t)) keys.push(t);
+  keys.sort().reverse();
+  const chips = $('#dayChips');
+  chips.innerHTML = '';
+  keys.slice(0, 10).forEach((k) => {
+    const b = el('button', 'daychip' + (k === day ? ' on' : ''), k === t ? 'النهاردة' : AR_DAY(k));
+    b.addEventListener('click', () => { adminState.day = k; renderAdmin(); });
+    chips.appendChild(b);
   });
-  if (!usageRows.length) { const tr = el('tr'); const td = el('td', null, 'مفيش أرقام لسه'); td.colSpan = 9; tr.appendChild(td); t.appendChild(tr); }
-  $('#usageCsv').onclick = () => {
-    const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const csv = '\ufeff' + [['day'].concat(cols).join(',')].concat(usageRows.map((r) => [r.day].concat(cols.map((c) => r[c])).join(','))).join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'tuktuk-usage-' + new Date().toISOString().slice(0, 10) + '.csv';
-    a.click();
-  };
+
+  // أرقام اليوم المختار
+  const d = days[day] || { opens: 0, devices: 0, signups_rider: 0, signups_driver: 0, posted: 0, accepted: 0, finished: 0, cancelled: 0, collected: 0 };
+  const kpis = [
+    ['فتحات', d.opens, true],
+    ['أجهزة', d.devices, true],
+    ['تسجيل راكب', d.signups_rider],
+    ['تسجيل سواق', d.signups_driver],
+    ['طلبات', d.posted],
+    ['مقبولة', d.accepted],
+    ['خلصت', d.finished],
+    ['ملغية', d.cancelled]
+  ];
+  const grid = $('#kpiGrid');
+  grid.innerHTML = '';
+  kpis.forEach(([label, val, gold]) => {
+    const box = el('div', 'kpi' + (gold ? ' gold' : ''));
+    box.appendChild(el('b', null, String(val)));
+    box.appendChild(el('span', null, label));
+    grid.appendChild(box);
+  });
+  if (d.collected) {
+    const box = el('div', 'kpi gold');
+    box.appendChild(el('b', null, String(d.collected) + ' جنيه'));
+    box.appendChild(el('span', null, 'المحصّل في اليوم ده'));
+    grid.appendChild(box);
+  }
+
+  // السواقين
+  const dl = $('#driversList');
+  dl.innerHTML = '';
+  const drivers = profs.filter((p) => p.role === 'driver');
+  if (!drivers.length) {
+    dl.appendChild(el('div', 'empty', 'مفيش سواقين مسجلين لسه. أول ما سواق يعمل حساب هيتكتب هنا.'));
+  } else {
+    drivers.forEach((p) => {
+      const mine = rides.filter((r) => r.driver_id === p.id && r.status === 'finished');
+      const collected = mine.reduce((s, r) => s + (Number(r.fare) || 0), 0);
+      const rated = mine.filter((r) => r.rating);
+      const avg = rated.length ? (rated.reduce((s, r) => s + r.rating, 0) / rated.length) : 0;
+      const card = el('div', 'drv');
+      card.appendChild(el('div', 'ava', (p.name || '؟').trim().charAt(0)));
+      const body = el('div', 'body');
+      body.appendChild(el('div', 'nm', p.name || 'سواق'));
+      const bits = [];
+      if (p.stand) bits.push('موقف ' + p.stand);
+      if (p.hours_from || p.hours_to) bits.push((p.hours_from || '') + ' — ' + (p.hours_to || ''));
+      if (p.phone) bits.push(p.phone);
+      body.appendChild(el('div', 'sub', bits.length ? bits.join(' · ') : 'مفيش بيانات موقف'));
+      const nums = el('div', 'nums');
+      const n1 = el('div'); n1.appendChild(el('b', null, String(mine.length))); n1.appendChild(el('span', 'sub', 'مشوار')); nums.appendChild(n1);
+      const n2 = el('div'); n2.appendChild(el('b', null, String(collected))); n2.appendChild(el('span', 'sub', 'جنيه محصّل')); nums.appendChild(n2);
+      if (avg) { const n3 = el('div'); n3.appendChild(el('b', null, avg.toFixed(1) + ' ★')); n3.appendChild(el('span', 'sub', 'التقييم')); nums.appendChild(n3); }
+      body.appendChild(nums);
+      card.appendChild(body);
+      dl.appendChild(card);
+    });
+  }
+
+  // المشاوير
+  const tl = $('#tripsList');
+  tl.innerHTML = '';
+  const dayRides = rides.filter((r) => cairoDay(r.created_at) === day);
+  if (!dayRides.length) {
+    tl.appendChild(el('div', 'empty', 'مفيش مشاوير في اليوم ده. جرّب يوم تاني من الشرائح فوق.'));
+  } else {
+    dayRides.forEach((r) => {
+      const card = el('div', 'tripcard');
+      const head = el('div', 'thead');
+      head.appendChild(el('span', 'pill ' + r.status, STATUS_AR[r.status] || r.status));
+      head.appendChild(el('span', 'fare-big', String(r.fare) + ' جنيه'));
+      card.appendChild(head);
+      const route = el('div', 'route');
+      route.innerHTML = '';
+      route.appendChild(document.createTextNode(r.pickup_label || '—'));
+      route.appendChild(el('i', null, ' ← '));
+      route.appendChild(document.createTextNode(r.dest_label || '—'));
+      card.appendChild(route);
+      const meta = el('div', 'meta');
+      if (r.km) meta.appendChild(el('span', null, r.km + ' كم'));
+      meta.appendChild(el('span', null, new Date(r.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })));
+      if (r.rider_name) meta.appendChild(el('span', null, 'الراكب: ' + r.rider_name));
+      meta.appendChild(el('span', null, r.channel === 'phone' ? 'تليفون' : 'تطبيق'));
+      if (r.rating) meta.appendChild(el('span', null, '★'.repeat(r.rating)));
+      card.appendChild(meta);
+      tl.appendChild(card);
+    });
+  }
+}
+
+function csvDownload(name, header, rows) {
+  const esc = (v) => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
+  const csv = '\ufeff' + [header.join(',')].concat(rows.map((r) => r.map(esc).join(','))).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = name + '-' + todayKey() + '.csv';
+  a.click();
 }
 
 async function loadAdmin() {
-  const { data, error } = await sb.from('rides').select('*').order('created_at', { ascending: false }).limit(500);
-  const { data: profs } = await sb.from('profiles').select('role,created_at');
+  const { data: rides, error } = await sb.from('rides').select('*').order('created_at', { ascending: false }).limit(500);
+  const { data: profs } = await sb.from('profiles').select('*');
   const { data: daily } = await sb.rpc('usage_daily');
-  renderUsage(data || [], profs || [], daily || []);
   if (error) { $('#adminMsg').innerHTML = '<div class="err">' + error.message + '</div>'; return; }
-  const rows = data || [];
-  const byStatus = rows.reduce((m, r) => (m[r.status] = (m[r.status] || 0) + 1, m), {});
-  $('#adminCounts').textContent = 'إجمالي الرحلات: ' + rows.length + ' · منشورة: ' + (byStatus.posted || 0) + ' · مقبولة: ' + (byStatus.accepted || 0) + ' · جارية: ' + (byStatus.started || 0) + ' · خلصت: ' + (byStatus.finished || 0) + ' · ملغية: ' + (byStatus.cancelled || 0);
-  const t = $('#adminTable'); t.innerHTML = '';
-  const head = el('tr');
-  ['التاريخ', 'من', 'إلى', 'كم', 'السعر', 'الحالة', 'الراكب', 'قناة', 'تقييم'].forEach((h) => head.appendChild(el('th', null, h)));
-  t.appendChild(head);
-  for (const r of rows) {
-    const tr = el('tr');
-    [new Date(r.created_at).toLocaleString('ar-EG'), r.pickup_label || '', r.dest_label || '', r.km || '', r.fare, STATUS_AR[r.status] || r.status, r.rider_name || '', r.channel, r.rating || ''].forEach((v) => tr.appendChild(el('td', null, String(v))));
-    t.appendChild(tr);
-  }
-  $('#csvBtn').onclick = () => {
+  adminState.rides = rides || [];
+  adminState.profs = profs || [];
+  adminState.days = buildDays(adminState.rides, adminState.profs, daily || []);
+  if (!adminState.day) adminState.day = todayKey();
+  renderAdmin();
+
+  $('#csvRides').onclick = () => {
     const cols = ['created_at', 'status', 'pickup_label', 'dest_label', 'km', 'fare', 'rider_name', 'channel', 'rating', 'accepted_at', 'started_at', 'finished_at'];
-    const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const csv = '\ufeff' + [cols.join(',')].concat(rows.map((r) => cols.map((c) => esc(r[c])).join(','))).join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'tuktuk-rides-' + new Date().toISOString().slice(0, 10) + '.csv';
-    a.click();
+    csvDownload('tuktuk-rides', cols, adminState.rides.map((r) => cols.map((c) => r[c])));
+  };
+  $('#csvUsage').onclick = () => {
+    const cols = ['opens', 'devices', 'signups_rider', 'signups_driver', 'posted', 'accepted', 'finished', 'cancelled', 'collected'];
+    const rows = Object.keys(adminState.days).sort().reverse().map((k) => [k].concat(cols.map((c) => adminState.days[k][c])));
+    csvDownload('tuktuk-usage', ['day'].concat(cols), rows);
   };
 }
 
