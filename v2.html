@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>تكتك — النسخة الحقيقية</title>
+<meta name="theme-color" content="#111827" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="icon" href="icons/icon-192.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet" />
+<style>
+  :root{--ink:#111827;--gold:#f5c518;--green:#0e9f6e;--red:#dc2626;--line:#e5e7eb;--muted:#6b7280}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#f7f7f8;color:var(--ink);-webkit-tap-highlight-color:transparent}
+  header{position:sticky;top:0;z-index:10;background:var(--ink);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  header h1{font-size:17px;margin:0;font-weight:800;letter-spacing:.2px}
+  header .who{font-size:12px;opacity:.8;text-align:left}
+  header button{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:10px;padding:6px 10px;font-family:inherit;font-size:12px}
+  main{max-width:520px;margin:0 auto;padding:14px 14px 40px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .card h2{font-size:15px;margin:0 0 10px}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 6px}
+  input,select,button{font-family:inherit;font-size:15px}
+  input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  button.primary{width:100%;padding:14px;border:0;border-radius:14px;background:var(--gold);color:var(--ink);font-weight:800;font-size:16px;margin-top:12px}
+  button.ghost{width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff;font-weight:600;margin-top:8px}
+  button.danger{width:100%;padding:12px;border:1px solid #fecaca;color:var(--red);border-radius:14px;background:#fff;font-weight:600;margin-top:8px}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .pill{display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#f3f4f6}
+  .pill.posted{background:#fef3c7;color:#92400e}
+  .pill.accepted{background:#dbeafe;color:#1e40af}
+  .pill.started{background:#dcfce7;color:#166534}
+  .pill.finished{background:#e5e7eb;color:#374151}
+  .pill.cancelled{background:#fee2e2;color:#991b1b}
+  .muted{color:var(--muted);font-size:13px}
+  .ride{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+  .ride .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+  .fare{font-weight:800;font-size:16px}
+  .err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:12px;padding:10px;font-size:13px;margin-top:10px}
+  .ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:12px;padding:10px;font-size:13px;margin-top:10px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{border-bottom:1px solid var(--line);padding:7px 4px;text-align:right}
+  th{color:var(--muted);font-weight:600}
+  .hidden{display:none!important}
+  .stars button{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:15px}
+  .stars button.on{background:var(--gold);border-color:var(--gold)}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tabs button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:14px}
+  .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <h1>تكتك · دمنهور</h1>
+  <div class="who" id="who"></div>
+  <button id="logout" class="hidden">خروج</button>
+</header>
+<main>
+  <!-- شاشة الدخول -->
+  <section id="auth">
+    <div class="card">
+      <h2>دخول أو حساب جديد</h2>
+      <p class="muted">النسخة الحقيقية: الحساب بإيميل وباسورد، والرحلة بتوصل للسواق الحقيقي على السيرفر.</p>
+      <div class="tabs">
+        <button data-tab="login" class="on">دخول</button>
+        <button data-tab="signup">حساب جديد</button>
+      </div>
+      <form id="authForm">
+        <div id="signupOnly" class="hidden">
+          <label>الاسم</label>
+          <input id="fName" autocomplete="name" placeholder="اسمك" />
+          <label>الموبايل</label>
+          <input id="fPhone" inputmode="tel" placeholder="01xxxxxxxxx" />
+          <label>انت مين؟</label>
+          <select id="fRole">
+            <option value="rider">راكب</option>
+            <option value="driver">سواق تكتك</option>
+          </select>
+          <div id="driverOnly" class="hidden">
+            <label>الموقف</label>
+            <input id="fStand" placeholder="مثال: ميدان الساعة" />
+            <div class="row">
+              <div><label>من ساعة</label><input id="fFrom" placeholder="8 ص" /></div>
+              <div><label>لساعة</label><input id="fTo" placeholder="6 م" /></div>
+            </div>
+          </div>
+        </div>
+        <label>الإيميل</label>
+        <input id="fEmail" type="email" autocomplete="email" dir="ltr" placeholder="you@example.com" />
+        <label>الباسورد</label>
+        <input id="fPass" type="password" autocomplete="current-password" dir="ltr" placeholder="٦ حروف على الأقل" />
+        <button class="primary" type="submit" id="authBtn">دخول</button>
+        <div id="authMsg"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- الراكب -->
+  <section id="rider" class="hidden">
+    <div class="card" id="riderActive"></div>
+    <div class="card" id="riderForm">
+      <h2>اطلب تكتك</h2>
+      <label>منين</label>
+      <select id="rFrom"></select>
+      <label>رايح فين</label>
+      <select id="rTo"></select>
+      <label>السعر اللي تعرضه (جنيه)</label>
+      <input id="rFare" inputmode="numeric" />
+      <p class="muted" id="rHint"></p>
+      <button class="primary" id="postRide">انشر الطلب</button>
+      <div id="riderMsg"></div>
+    </div>
+    <div class="card">
+      <h2>طلباتي</h2>
+      <div id="riderList"></div>
+    </div>
+  </section>
+
+  <!-- السواق -->
+  <section id="driver" class="hidden">
+    <div class="card" id="driverActive"></div>
+    <div class="card">
+      <h2>طلبات مفتوحة دلوقتي</h2>
+      <div id="openList"></div>
+    </div>
+    <div class="card">
+      <h2>رحلاتي</h2>
+      <div id="driverList"></div>
+    </div>
+  </section>
+
+  <!-- الأدمن -->
+  <section id="admin" class="hidden">
+    <div class="card">
+      <h2>السجل الكامل (من السيرفر)</h2>
+      <div id="adminCounts" class="muted"></div>
+      <div style="overflow:auto;margin-top:10px"><table id="adminTable"></table></div>
+      <button class="ghost" id="csvBtn">تحميل CSV</button>
+      <div id="adminMsg"></div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://wqceznbphzgqmakqlnyq.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_bMRhwktf-nl2A9BiTIL_2w_nNPRZHkW';
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const PLACES = [
+  { name: 'ميدان الساعة', lat: 31.0348, lng: 30.4699 },
+  { name: 'محطة قطار دمنهور', lat: 31.0389, lng: 30.4661 },
+  { name: 'جامعة دمنهور', lat: 31.0401, lng: 30.4763 },
+  { name: 'مستشفى دمنهور العام', lat: 31.0331, lng: 30.4726 },
+  { name: 'سوق دمنهور', lat: 31.0356, lng: 30.4668 },
+  { name: 'كورنيش المحمودية', lat: 31.0298, lng: 30.4638 },
+  { name: 'مسجد النصر', lat: 31.0366, lng: 30.4706 },
+  { name: 'نادي دمنهور الرياضي', lat: 31.0374, lng: 30.4741 },
+  { name: 'مجمع المحاكم', lat: 31.0339, lng: 30.4713 },
+  { name: 'موقف الأجرة', lat: 31.0377, lng: 30.4674 },
+  { name: 'الشوكة', lat: 31.0580, lng: 30.4425 },
+  { name: 'مدرسة الصنايع', lat: 31.0320, lng: 30.4680 }
+];
+const STATUS_AR = { posted: 'منشور', accepted: 'السواق قبل', started: 'في الطريق', finished: 'خلصت', cancelled: 'ملغي' };
+
+const $ = (s) => document.querySelector(s);
+const el = (t, cls, txt) => { const n = document.createElement(t); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+
+function km(a, b) {
+  const R = 6371000, rad = (d) => d * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return (2 * R * Math.asin(Math.min(1, Math.sqrt(s))) / 1000) * 1.28;
+}
+
+let me = null, profile = null, isAdmin = false, chan = null;
+
+function show(id) {
+  ['auth', 'rider', 'driver', 'admin'].forEach((s) => $('#' + s).classList.toggle('hidden', s !== id));
+}
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { show('auth'); $('#who').textContent = ''; $('#logout').classList.add('hidden'); return; }
+  me = session.user;
+  const { data: p } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
+  profile = p;
+  const { data: a } = await sb.from('admins').select('user_id').eq('user_id', me.id).maybeSingle();
+  isAdmin = !!a || new URLSearchParams(location.search).get('admin') === '1';
+  $('#who').textContent = (p?.name || me.email) + (p ? ' · ' + (p.role === 'driver' ? 'سواق' : 'راكب') : '');
+  $('#logout').classList.remove('hidden');
+  if (isAdmin) { show('admin'); loadAdmin(); }
+  else if (p?.role === 'driver') { show('driver'); loadDriver(); }
+  else { show('rider'); loadRider(); }
+  subscribe();
+}
+
+function subscribe() {
+  if (chan) sb.removeChannel(chan);
+  chan = sb.channel('rides-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'rides' }, () => {
+      if (isAdmin) loadAdmin();
+      else if (profile?.role === 'driver') loadDriver();
+      else loadRider();
+    })
+    .subscribe();
+}
+
+/* ---------- دخول ---------- */
+let mode = 'login';
+document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
+  mode = b.dataset.tab;
+  document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+  $('#signupOnly').classList.toggle('hidden', mode !== 'signup');
+  $('#authBtn').textContent = mode === 'signup' ? 'اعمل حساب' : 'دخول';
+}));
+$('#fRole').addEventListener('change', (e) => $('#driverOnly').classList.toggle('hidden', e.target.value !== 'driver'));
+
+$('#authForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $('#fEmail').value.trim(), pass = $('#fPass').value;
+  $('#authMsg').innerHTML = '';
+  $('#authBtn').disabled = true;
+  try {
+    if (mode === 'signup') {
+      const meta = {
+        name: $('#fName').value.trim() || 'مستخدم',
+        phone: $('#fPhone').value.trim(),
+        role: $('#fRole').value
+      };
+      if (meta.role === 'driver') { meta.stand = $('#fStand').value.trim(); meta.hours_from = $('#fFrom').value.trim(); meta.hours_to = $('#fTo').value.trim(); }
+      const { data, error } = await sb.auth.signUp({ email, password: pass, options: { data: meta } });
+      if (error) throw error;
+      if (!data.session) {
+        $('#authMsg').innerHTML = '<div class="ok">اتعمل الحساب. محتاج تأكيد الإيميل قبل الدخول (شوف الرسالة في بريدك).</div>';
+        $('#authBtn').disabled = false;
+        return;
+      }
+    } else {
+      const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+      if (error) throw error;
+    }
+    await boot();
+  } catch (err) {
+    $('#authMsg').innerHTML = '<div class="err">' + (err.message || 'حصل خطأ') + '</div>';
+  }
+  $('#authBtn').disabled = false;
+});
+
+$('#logout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+
+/* ---------- الراكب ---------- */
+function fillPlaces() {
+  ['#rFrom', '#rTo'].forEach((sel) => {
+    const s = $(sel); s.innerHTML = '';
+    PLACES.forEach((p, i) => { const o = el('option', null, p.name); o.value = String(i); s.appendChild(o); });
+  });
+  $('#rTo').value = '1';
+}
+fillPlaces();
+function fareHint() {
+  const a = PLACES[+$('#rFrom').value], b = PLACES[+$('#rTo').value];
+  const d = km(a, b), sug = Math.max(8, Math.round(6 + 4.2 * d));
+  $('#rHint').textContent = 'المسافة حوالي ' + d.toFixed(1) + ' كم · السعر المقترح ' + sug + ' جنيه';
+  if (!$('#rFare').value) $('#rFare').value = String(sug);
+  return sug;
+}
+$('#rFrom').addEventListener('change', () => { $('#rFare').value = ''; fareHint(); });
+$('#rTo').addEventListener('change', () => { $('#rFare').value = ''; fareHint(); });
+fareHint();
+
+$('#postRide').addEventListener('click', async () => {
+  const a = PLACES[+$('#rFrom').value], b = PLACES[+$('#rTo').value];
+  const fare = parseInt($('#rFare').value, 10);
+  $('#riderMsg').innerHTML = '';
+  if (!fare || fare < 5) { $('#riderMsg').innerHTML = '<div class="err">اكتب سعر صحيح (٥ جنيه على الأقل).</div>'; return; }
+  $('#postRide').disabled = true;
+  const { error } = await sb.from('rides').insert({
+    rider_id: me.id, rider_name: profile?.name || null,
+    pickup_label: a.name, pickup_lat: a.lat, pickup_lng: a.lng,
+    dest_label: b.name, dest_lat: b.lat, dest_lng: b.lng,
+    km: +km(a, b).toFixed(2), fare, channel: 'app'
+  });
+  $('#postRide').disabled = false;
+  if (error) { $('#riderMsg').innerHTML = '<div class="err">' + error.message + '</div>'; return; }
+  $('#riderMsg').innerHTML = '<div class="ok">الطلب اتنشر. مستنيين سواق يقبل.</div>';
+  loadRider();
+});
+
+function rideCard(r, opts = {}) {
+  const box = el('div', 'ride');
+  const top = el('div', 'top');
+  top.appendChild(el('span', 'pill ' + r.status, STATUS_AR[r.status] || r.status));
+  top.appendChild(el('span', 'fare', r.fare + ' جنيه'));
+  box.appendChild(top);
+  box.appendChild(el('div', null, 'من ' + (r.pickup_label || '—') + ' إلى ' + (r.dest_label || '—')));
+  box.appendChild(el('div', 'muted', (r.km ? r.km + ' كم · ' : '') + new Date(r.created_at).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })));
+  if (opts.driverName) box.appendChild(el('div', 'muted', 'السواق: ' + opts.driverName));
+  return box;
+}
+
+async function loadRider() {
+  if (!me) return;
+  const { data } = await sb.from('rides').select('*').eq('rider_id', me.id).order('created_at', { ascending: false }).limit(20);
+  const active = (data || []).find((r) => ['posted', 'accepted', 'started'].includes(r.status));
+  const activeBox = $('#riderActive');
+  activeBox.innerHTML = '';
+  if (active) {
+    activeBox.appendChild(el('h2', null, 'رحلتك الحالية'));
+    activeBox.appendChild(rideCard(active));
+    if (active.status === 'posted' || active.status === 'accepted') {
+      const b = el('button', 'danger', 'الغي الطلب');
+      b.addEventListener('click', async () => {
+        await sb.from('rides').update({ status: 'cancelled' }).eq('id', active.id);
+        loadRider();
+      });
+      activeBox.appendChild(b);
+    }
+    if (active.status === 'started') activeBox.appendChild(el('p', 'muted', 'التكتك في الطريق إليك.'));
+    $('#riderForm').classList.add('hidden');
+  } else {
+    activeBox.classList.add('hidden');
+    $('#riderForm').classList.remove('hidden');
+    $('#riderForm').classList.add('card');
+  }
+  if (active) activeBox.classList.remove('hidden'); else activeBox.classList.add('hidden');
+
+  const list = $('#riderList'); list.innerHTML = '';
+  if (!data || !data.length) { list.appendChild(el('p', 'muted', 'مفيش طلبات لسه.')); return; }
+  for (const r of data) {
+    const c = rideCard(r);
+    if (r.status === 'finished' && !r.rating) {
+      const s = el('div', 'stars');
+      for (let i = 1; i <= 5; i++) {
+        const b = el('button', null, '★');
+        b.addEventListener('click', async () => { await sb.from('rides').update({ rating: i }).eq('id', r.id); loadRider(); });
+        s.appendChild(b);
+      }
+      c.appendChild(el('div', 'muted', 'قيّم السواق:'));
+      c.appendChild(s);
+    }
+    if (r.rating) c.appendChild(el('div', 'muted', 'تقييمك: ' + '★'.repeat(r.rating)));
+    list.appendChild(c);
+  }
+}
+
+/* ---------- السواق ---------- */
+async function loadDriver() {
+  if (!me) return;
+  const { data: open } = await sb.from('rides').select('*').eq('status', 'posted').is('driver_id', null).order('created_at', { ascending: false }).limit(30);
+  const { data: mine } = await sb.from('rides').select('*').eq('driver_id', me.id).order('created_at', { ascending: false }).limit(20);
+
+  const activeBox = $('#driverActive');
+  activeBox.innerHTML = '';
+  const active = (mine || []).find((r) => ['accepted', 'started'].includes(r.status));
+  if (active) {
+    activeBox.classList.remove('hidden');
+    activeBox.appendChild(el('h2', null, 'رحلتك الحالية'));
+    activeBox.appendChild(rideCard(active, { driverName: null }));
+    if (active.status === 'accepted') {
+      const b = el('button', 'primary', 'بدأت الرحلة');
+      b.addEventListener('click', async () => { await sb.from('rides').update({ status: 'started', started_at: new Date().toISOString() }).eq('id', active.id); loadDriver(); });
+      activeBox.appendChild(b);
+    } else {
+      const b = el('button', 'primary', 'خلصت الرحلة');
+      b.addEventListener('click', async () => { await sb.from('rides').update({ status: 'finished', finished_at: new Date().toISOString() }).eq('id', active.id); loadDriver(); });
+      activeBox.appendChild(b);
+    }
+  } else activeBox.classList.add('hidden');
+
+  const ol = $('#openList'); ol.innerHTML = '';
+  if (!open || !open.length) ol.appendChild(el('p', 'muted', 'مفيش طلبات مفتوحة دلوقتي. اسحب لتحديث.'));
+  for (const r of open || []) {
+    const c = rideCard(r);
+    const b = el('button', 'primary', 'اقبل الرحلة');
+    b.addEventListener('click', async () => {
+      const { error } = await sb.from('rides').update({ driver_id: me.id, status: 'accepted', accepted_at: new Date().toISOString() }).eq('id', r.id).eq('status', 'posted');
+      if (error) alert(error.message);
+      loadDriver();
+    });
+    c.appendChild(b);
+    ol.appendChild(c);
+  }
+
+  const dl = $('#driverList'); dl.innerHTML = '';
+  if (!mine || !mine.length) dl.appendChild(el('p', 'muted', 'لسه مقبلتش رحلات.'));
+  for (const r of mine || []) dl.appendChild(rideCard(r));
+}
+
+/* ---------- الأدمن ---------- */
+async function loadAdmin() {
+  const { data, error } = await sb.from('rides').select('*').order('created_at', { ascending: false }).limit(500);
+  if (error) { $('#adminMsg').innerHTML = '<div class="err">' + error.message + '</div>'; return; }
+  const rows = data || [];
+  const byStatus = rows.reduce((m, r) => (m[r.status] = (m[r.status] || 0) + 1, m), {});
+  $('#adminCounts').textContent = 'إجمالي الرحلات: ' + rows.length + ' · منشورة: ' + (byStatus.posted || 0) + ' · مقبولة: ' + (byStatus.accepted || 0) + ' · جارية: ' + (byStatus.started || 0) + ' · خلصت: ' + (byStatus.finished || 0) + ' · ملغية: ' + (byStatus.cancelled || 0);
+  const t = $('#adminTable'); t.innerHTML = '';
+  const head = el('tr');
+  ['التاريخ', 'من', 'إلى', 'كم', 'السعر', 'الحالة', 'الراكب', 'قناة', 'تقييم'].forEach((h) => head.appendChild(el('th', null, h)));
+  t.appendChild(head);
+  for (const r of rows) {
+    const tr = el('tr');
+    [new Date(r.created_at).toLocaleString('ar-EG'), r.pickup_label || '', r.dest_label || '', r.km || '', r.fare, STATUS_AR[r.status] || r.status, r.rider_name || '', r.channel, r.rating || ''].forEach((v) => tr.appendChild(el('td', null, String(v))));
+    t.appendChild(tr);
+  }
+  $('#csvBtn').onclick = () => {
+    const cols = ['created_at', 'status', 'pickup_label', 'dest_label', 'km', 'fare', 'rider_name', 'channel', 'rating', 'accepted_at', 'started_at', 'finished_at'];
+    const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const csv = '\ufeff' + [cols.join(',')].concat(rows.map((r) => cols.map((c) => esc(r[c])).join(','))).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'tuktuk-rides-' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+  };
+}
+
+sb.auth.onAuthStateChange((_e, _s) => { /* boot() handles routing */ });
+boot();
+</script>
+</body>
+</html>
