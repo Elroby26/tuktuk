@@ -106,7 +106,6 @@ export function mountAdmin({ root, onClose }) {
         <button type="button" class="adm-tab ${state.tab === 'records' ? 'on' : ''}" data-adm="tab" data-tab="records">السجلات</button>
       </div>
       <div class="adm-body">${state.tab === 'numbers' ? numbersView() : recordsView()}</div>`;
-    if (state.tab === 'numbers') refreshRemote();
   };
 
   const numbersView = () => {
@@ -139,7 +138,7 @@ export function mountAdmin({ root, onClose }) {
         ${state.error ? `<span class="tiny" style="color:#e5484d">${esc(state.error)}</span>` : ''}
       </div>
 
-      <p class="tiny" style="margin-bottom:6px">آخر ${state.days} أيام</p>
+      <p class="tiny" style="margin-bottom:6px">${state.source === 'remote' ? 'النهارده — كل الأجهزة' : `آخر ${state.days} أيام — الجهاز ده`}</p>
       <div class="adm-total">
         <div><span>فتحات</span><b>${money(t.opens)}</b></div>
         <div><span>أجهزة</span><b>${money(t.devices)}</b></div>
@@ -153,7 +152,7 @@ export function mountAdmin({ root, onClose }) {
       <div class="adm-note">
         <b>اللي بيتسجل:</b> فتحة التطبيق، جهاز فتح (مرة في اليوم)، تسجيل راكب أو سواق، طلب اتنشر، طلب اتقبل، مشوار خلص.
         <br /><b>اللي مش بيتسجل:</b> مفيش اسم ولا رقم ولا موقع بيتبعت لأي حتة. الأرقام المجهولة بس هي اللي بتتبعت للعدّاد العام.
-        <br /><b>ملاحظة:</b> «كل الأجهزة» بيقرأ عدّاد عام مجاني؛ لو الخدمة واقفة هتشوف أرقام الجهاز ده بس.
+        <br /><b>ملاحظة:</b> «كل الأجهزة» بيقرأ عدّاد عام مجاني (أرقام النهارده بس)، ولو الخدمة واقفة هتشوف أرقام الجهاز ده.
       </div>
 
       <div class="row" style="gap:8px;margin-top:12px">
@@ -217,11 +216,25 @@ export function mountAdmin({ root, onClose }) {
     state.loading = true;
     state.error = '';
     draw();
-    const rows = await A.remoteDays(state.days);
-    const broken = rows.every((r) => r.opens === null);
-    state.rows = broken ? A.localDays(state.days) : rows;
-    if (broken) { state.error = 'العدّاد العام مش راد — دي أرقام الجهاز ده'; state.source = 'local'; }
+    let rows = null;
+    const cacheKey = 'tuktuk.remote.' + A.today();
+    try {
+      const cached = sessionStorage.getItem(cacheKey);
+      if (cached) rows = JSON.parse(cached);
+    } catch {}
+    if (!rows) {
+      try { rows = await A.remoteDays(1); } catch { rows = null; }
+      if (rows) { try { sessionStorage.setItem(cacheKey, JSON.stringify(rows)); } catch {} }
+    }
+    const broken = !rows || rows.every((r) => r.opens === null || r.opens === 0);
     state.loading = false;
+    if (broken) {
+      state.source = 'local';
+      state.rows = A.localDays(state.days);
+      state.error = 'العدّاد العام مش راد دلوقتي — دي أرقام الجهاز ده';
+    } else {
+      state.rows = rows;
+    }
     draw();
   }
 
@@ -300,8 +313,13 @@ export function mountAdmin({ root, onClose }) {
     if (a === 'tab') { state.tab = el.dataset.tab; draw(); return; }
     if (a === 'source') {
       state.source = el.dataset.src;
-      state.rows = state.source === 'local' ? A.localDays(state.days) : state.rows;
-      draw();
+      if (state.source === 'local') {
+        state.rows = A.localDays(state.days);
+        draw();
+      } else {
+        draw();
+        refreshRemote();
+      }
       return;
     }
     if (a === 'refresh') { state.rows = A.localDays(state.days); state.source = 'local'; draw(); return; }

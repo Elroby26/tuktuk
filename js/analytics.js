@@ -115,6 +115,25 @@ export function localDays(n) {
   return rows;
 }
 
+/** قراءة مفتاح واحد مع احترام حد الخدمة (30 طلب / 10 ثواني) */
+async function getKey(url) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await fetch(url, { cache: 'no-store' });
+      if (r.status === 429) {
+        await new Promise((res) => setTimeout(res, 1400));
+        continue;
+      }
+      if (!r.ok) return 0;
+      const j = await r.json();
+      return Number(j.value) || 0;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 /** أرقام كل الأجهزة من العدّاد العام (null لو الخدمة مش رادة) */
 export async function remoteDays(n) {
   const days = dayList(n);
@@ -122,19 +141,11 @@ export async function remoteDays(n) {
   for (const day of days) {
     const row = emptyRow(day);
     const vals = await Promise.all(
-      ORDER.map(async (m) => {
-        try {
-          const r = await fetch(`${BASE}/get/${NS}/${m}-${day}`, { cache: 'no-store' });
-          if (!r.ok) return 0;
-          const j = await r.json();
-          return Number(j.value) || 0;
-        } catch {
-          return null;
-        }
-      })
+      ORDER.map((m) => getKey(`${BASE}/get/${NS}/${m}-${day}`))
     );
     ORDER.forEach((m, i) => { row[m] = vals[i]; });
     rows.push(row);
+    await new Promise((res) => setTimeout(res, 320));
   }
   return rows;
 }
