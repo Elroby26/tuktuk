@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
 <style>
   :root{--ink:#111827;--gold:#f5c518;--green:#0e9f6e;--red:#dc2626;--line:#e5e7eb;--muted:#6b7280}
   *{box-sizing:border-box}
@@ -102,6 +103,11 @@
   <!-- الراكب -->
   <section id="rider" class="hidden">
     <div class="card" id="riderActive"></div>
+    <div class="card hidden" id="mapCard">
+      <h2>مسار الرحلة</h2>
+      <div id="map" style="height:230px;border-radius:12px;overflow:hidden"></div>
+      <p class="muted" id="eta" style="margin:8px 0 0"></p>
+    </div>
     <div class="card" id="riderForm">
       <h2>اطلب تكتك</h2>
       <label>منين</label>
@@ -145,6 +151,7 @@
   </section>
 </main>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
@@ -179,6 +186,32 @@ function km(a, b) {
 }
 
 let me = null, profile = null, isAdmin = false, chan = null;
+let map = null, mapLayer = null;
+
+// خريطة المسار: علامة للتحميل وعلامة للوصول، والتقدير حسب مسافة الطريق
+function renderMap(ride) {
+  const card = $('#mapCard');
+  if (typeof L === 'undefined' || !ride || ride.pickup_lat == null || ride.dest_lat == null) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const a = [ride.pickup_lat, ride.pickup_lng], b = [ride.dest_lat, ride.dest_lng];
+  if (!map) {
+    map = L.map('map', { zoomControl: false, attributionControl: false });
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(map);
+  }
+  if (mapLayer) map.removeLayer(mapLayer);
+  mapLayer = L.layerGroup([
+    L.marker(a).bindTooltip('التحميل: ' + (ride.pickup_label || ''), { permanent: false }),
+    L.marker(b).bindTooltip('الوصول: ' + (ride.dest_label || ''), { permanent: false }),
+    L.polyline([a, b], { color: '#111827', weight: 4, dashArray: '6 6' })
+  ]).addTo(map);
+  map.fitBounds([a, b], { padding: [24, 24] });
+  setTimeout(() => map.invalidateSize(), 150);
+  const mins = Math.max(2, Math.round(((ride.km || 1) / 18) * 60));
+  const state = ride.status === 'started' ? 'الرحلة جارية، الوصول بعد حوالي ' : 'الوصول بعد حوالي ';
+  $('#eta').textContent = state + mins + ' دقيقة · المسافة ' + (ride.km || '—') + ' كم';
+}
+
+function hideMap() { $('#mapCard').classList.add('hidden'); }
 
 function show(id) {
   ['auth', 'rider', 'driver', 'admin'].forEach((s) => $('#' + s).classList.toggle('hidden', s !== id));
@@ -313,6 +346,7 @@ async function loadRider() {
   if (active) {
     activeBox.appendChild(el('h2', null, 'رحلتك الحالية'));
     activeBox.appendChild(rideCard(active));
+    renderMap(active);
     if (active.status === 'posted' || active.status === 'accepted') {
       const b = el('button', 'danger', 'الغي الطلب');
       b.addEventListener('click', async () => {
@@ -324,6 +358,7 @@ async function loadRider() {
     if (active.status === 'started') activeBox.appendChild(el('p', 'muted', 'التكتك في الطريق إليك.'));
     $('#riderForm').classList.add('hidden');
   } else {
+    hideMap();
     activeBox.classList.add('hidden');
     $('#riderForm').classList.remove('hidden');
     $('#riderForm').classList.add('card');
@@ -362,6 +397,7 @@ async function loadDriver() {
     activeBox.classList.remove('hidden');
     activeBox.appendChild(el('h2', null, 'رحلتك الحالية'));
     activeBox.appendChild(rideCard(active, { driverName: null }));
+    renderMap(active);
     if (active.status === 'accepted') {
       const b = el('button', 'primary', 'بدأت الرحلة');
       b.addEventListener('click', async () => { await sb.from('rides').update({ status: 'started', started_at: new Date().toISOString() }).eq('id', active.id); loadDriver(); });
@@ -371,7 +407,7 @@ async function loadDriver() {
       b.addEventListener('click', async () => { await sb.from('rides').update({ status: 'finished', finished_at: new Date().toISOString() }).eq('id', active.id); loadDriver(); });
       activeBox.appendChild(b);
     }
-  } else activeBox.classList.add('hidden');
+  } else { hideMap(); activeBox.classList.add('hidden'); }
 
   const ol = $('#openList'); ol.innerHTML = '';
   if (!open || !open.length) ol.appendChild(el('p', 'muted', 'مفيش طلبات مفتوحة دلوقتي. اسحب لتحديث.'));
