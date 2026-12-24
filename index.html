@@ -88,6 +88,23 @@
   .drv .nums b{font-size:14px;display:block}
   .empty{border:1px dashed var(--line);border-radius:14px;padding:18px 14px;text-align:center;color:var(--muted);font-size:13px}
   .csvrow{display:flex;flex-direction:column;gap:8px}
+  .fbbox .stars{display:flex;gap:6px;margin:6px 0}
+  .fbbox .stars button{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:18px;line-height:1}
+  .fbbox .stars button.on{background:var(--gold);border-color:var(--gold)}
+  .switchrow{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:13px;color:var(--ink)}
+  .switchrow input{width:18px;height:18px}
+  .voice{border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px;background:#fff}
+  .voice .vhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .voice .nm{font-weight:800;font-size:14px;overflow-wrap:anywhere}
+  .voice .tel{display:inline-block;margin-top:6px;font-size:14px;font-weight:700;color:#1d4ed8;text-decoration:none;direction:ltr}
+  .voice .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:12px;color:var(--muted)}
+  .voice .meta span{background:#f3f4f6;border-radius:8px;padding:3px 8px}
+  .voice .meta .callok{background:#fffaeb;color:#92400e;font-weight:700}
+  .voice .quote{margin-top:8px;font-size:13px;line-height:1.6;color:var(--ink);overflow-wrap:anywhere}
+  .voice .btnrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .voice .btnrow .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;font-size:12px}
+  .voice .btnrow .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .voice .btnrow .ghost{width:auto;margin-top:0;padding:6px 12px;font-size:12px}
 </style>
 </head>
 <body>
@@ -124,8 +141,9 @@
         <div id="signupOnly" class="hidden">
           <label>الاسم</label>
           <input id="fName" autocomplete="name" placeholder="اسمك" />
-          <label>الموبايل</label>
-          <input id="fPhone" inputmode="tel" placeholder="01xxxxxxxxx" />
+          <label>الموبايل <span style="color:var(--red)">*</span></label>
+          <input id="fPhone" inputmode="tel" placeholder="01xxxxxxxxx" required />
+          <p class="muted" style="margin:6px 0 0;font-size:12px">رقمك بنستخدمه نتصل بيك بعد المشوار ناخد رأيك. مش بنبيعه ولا بنشاركه مع حد.</p>
           <label>انت مين؟</label>
           <select id="fRole">
             <option value="rider">راكب</option>
@@ -170,6 +188,10 @@
       <button class="primary" id="postRide">انشر الطلب</button>
       <div id="riderMsg"></div>
     </div>
+    <div class="card" id="riderFeedbackCard" style="display:none">
+      <h2>رأيك يهمنا</h2>
+      <div id="riderFeedback"></div>
+    </div>
     <div class="card">
       <h2>طلباتي</h2>
       <div id="riderList"></div>
@@ -178,10 +200,19 @@
 
   <!-- السواق -->
   <section id="driver" class="hidden">
+    <div class="card">
+      <h2>إشعارات الطلبات</h2>
+      <p class="muted" id="pushState">شغّل الإشعارات عشان يوصلك الطلب وانت مش فاتح التطبيق.</p>
+      <button class="primary" id="pushBtn" style="margin-top:8px">شغّل الإشعارات</button>
+    </div>
     <div class="card" id="driverActive"></div>
     <div class="card">
       <h2>طلبات مفتوحة دلوقتي</h2>
       <div id="openList"></div>
+    </div>
+    <div class="card" id="driverFeedbackCard" style="display:none">
+      <h2>رأيك في الراكب</h2>
+      <div id="driverFeedback"></div>
     </div>
     <div class="card">
       <h2>رحلاتي</h2>
@@ -201,6 +232,10 @@
       <div id="driversList"></div>
     </div>
     <div class="card">
+      <h2>آراء الناس</h2>
+      <div id="voicesList"></div>
+    </div>
+    <div class="card">
       <h2>المشاوير</h2>
       <div id="tripsList"></div>
     </div>
@@ -209,6 +244,7 @@
       <div class="csvrow">
         <button class="primary" id="csvRides" style="margin-top:0">تنزيل المشاوير CSV</button>
         <button class="ghost" id="csvUsage">تنزيل الأرقام CSV</button>
+        <button class="ghost" id="csvVoices">تنزيل الآراء والاتصالات CSV</button>
       </div>
       <div id="adminMsg"></div>
     </div>
@@ -339,6 +375,7 @@ $('#authForm').addEventListener('submit', async (e) => {
   $('#authBtn').disabled = true;
   try {
     if (mode === 'signup') {
+      if (!$('#fPhone').value.trim()) { $('#authMsg').innerHTML = '<div class="err">اكتب رقم الموبايل، محتاجينه نتصل بيك بعد المشوار.</div>'; $('#authBtn').disabled = false; return; }
       const meta = {
         name: $('#fName').value.trim() || 'مستخدم',
         phone: $('#fPhone').value.trim(),
@@ -392,16 +429,18 @@ $('#postRide').addEventListener('click', async () => {
   $('#riderMsg').innerHTML = '';
   if (!fare || fare < 5) { $('#riderMsg').innerHTML = '<div class="err">اكتب سعر صحيح (٥ جنيه على الأقل).</div>'; return; }
   $('#postRide').disabled = true;
-  const { error } = await sb.from('rides').insert({
+  const { data: inserted, error } = await sb.from('rides').insert({
     rider_id: me.id, rider_name: profile?.name || null,
     pickup_label: a.name, pickup_lat: a.lat, pickup_lng: a.lng,
     dest_label: b.name, dest_lat: b.lat, dest_lng: b.lng,
     km: +km(a, b).toFixed(2), fare, channel: 'app'
-  });
+  }).select('id').single();
+  const rideId = inserted ? inserted.id : null;
   $('#postRide').disabled = false;
   if (error) { $('#riderMsg').innerHTML = '<div class="err">' + error.message + '</div>'; return; }
   count('ride_posted');
   $('#riderMsg').innerHTML = '<div class="ok">الطلب اتنشر. مستنيين سواق يقبل.</div>';
+  notifyDrivers(rideId);
   loadRider();
 });
 
@@ -445,6 +484,7 @@ async function loadRider() {
     $('#riderForm').classList.add('card');
   }
   if (active) activeBox.classList.remove('hidden'); else activeBox.classList.add('hidden');
+  renderMyFeedback('rider');
 
   const list = $('#riderList'); list.innerHTML = '';
   if (!data || !data.length) { list.appendChild(el('p', 'muted', 'مفيش طلبات لسه.')); return; }
@@ -468,6 +508,7 @@ async function loadRider() {
 /* ---------- السواق ---------- */
 async function loadDriver() {
   if (!me) return;
+  refreshPushState();
   const { data: open } = await sb.from('rides').select('*').eq('status', 'posted').is('driver_id', null).order('created_at', { ascending: false }).limit(30);
   const { data: mine } = await sb.from('rides').select('*').eq('driver_id', me.id).order('created_at', { ascending: false }).limit(20);
 
@@ -504,6 +545,7 @@ async function loadDriver() {
     ol.appendChild(c);
   }
 
+  renderMyFeedback('driver');
   const dl = $('#driverList'); dl.innerHTML = '';
   if (!mine || !mine.length) dl.appendChild(el('p', 'muted', 'لسه مقبلتش رحلات.'));
   for (const r of mine || []) dl.appendChild(rideCard(r));
@@ -608,6 +650,9 @@ function renderAdmin() {
     });
   }
 
+  // آراء الناس
+  renderVoices();
+
   // المشاوير
   const tl = $('#tripsList');
   tl.innerHTML = '';
@@ -639,6 +684,100 @@ function renderAdmin() {
   }
 }
 
+let voicesCache = [];
+function renderVoices() {
+  const box = $('#voicesList');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!voicesCache.length) {
+    box.appendChild(el('div', 'empty', 'مفيش آراء لسه. أول ما حد يقيّم مشوار ويبعت رأيه هيتكتب هنا.'));
+    return;
+  }
+  voicesCache.forEach((v) => {
+    const card = el('div', 'voice');
+    const head = el('div', 'vhead');
+    head.appendChild(el('div', 'nm', v.name || 'مستخدم'));
+    head.appendChild(el('span', 'pill ' + (v.role === 'driver' ? 'accepted' : 'started'), v.role === 'driver' ? 'سواق' : 'راكب'));
+    card.appendChild(head);
+    const phone = v.phone || '';
+    if (phone) {
+      const a = el('a', 'tel', phone);
+      a.href = 'tel:' + phone.replace(/\s/g, '');
+      card.appendChild(a);
+    } else {
+      card.appendChild(el('div', 'muted', 'مفيش رقم مسجل'));
+    }
+    const meta = el('div', 'meta');
+    meta.appendChild(el('span', null, v.rides + ' مشوار'));
+    if (v.lastRating) meta.appendChild(el('span', null, '★'.repeat(v.lastRating)));
+    if (v.wantsCall) meta.appendChild(el('span', 'callok', 'عايز يتكلم'));
+    if (v.status) meta.appendChild(el('span', null, v.status === 'called' ? 'اتكلمت' : v.status === 'no_answer' ? 'مش رد' : 'عايز يتكلم تاني'));
+    card.appendChild(meta);
+    if (v.comment) card.appendChild(el('div', 'quote', '«' + v.comment + '»'));
+
+    const ta = el('textarea');
+    ta.rows = 2;
+    ta.placeholder = 'اكتب هنا اللي قاله في التليفون';
+    ta.value = v.note || '';
+    ta.style.cssText = 'width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px;font-family:inherit;font-size:14px';
+    card.appendChild(ta);
+
+    const row = el('div', 'btnrow');
+    const save = el('button', 'ghost', 'حفظ الملاحظة');
+    save.addEventListener('click', async () => {
+      save.disabled = true;
+      const { error } = await sb.from('contact_notes').upsert({ user_id: v.user_id, note: ta.value.trim(), status: v.status || null, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      save.disabled = false;
+      if (error) { alert(error.message); return; }
+      save.textContent = 'اتحفظت ✓';
+      setTimeout(() => { save.textContent = 'حفظ الملاحظة'; }, 2000);
+    });
+    row.appendChild(save);
+
+    [['called', 'اتكلمت'], ['no_answer', 'مش رد'], ['call_again', 'عايز يتكلم تاني']].forEach(([key, label]) => {
+      const b = el('button', 'chip' + (v.status === key ? ' on' : ''), label);
+      b.addEventListener('click', async () => {
+        const { error } = await sb.from('contact_notes').upsert({ user_id: v.user_id, note: ta.value.trim(), status: key, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+        if (!error) { v.status = key; renderVoices(); }
+      });
+      row.appendChild(b);
+    });
+    card.appendChild(row);
+    box.appendChild(card);
+  });
+}
+
+async function loadVoices() {
+  const { data: fb } = await sb.from('feedback').select('*').order('created_at', { ascending: false }).limit(300);
+  const { data: notes } = await sb.from('contact_notes').select('*');
+  const byUser = {};
+  (fb || []).forEach((f) => {
+    const u = byUser[f.user_id] || (byUser[f.user_id] = { user_id: f.user_id, ratings: [], comments: [], wantsCall: false, roles: {} });
+    u.ratings.push(f.rating);
+    if (f.comment) u.comments.push(f.comment);
+    if (f.wants_call) u.wantsCall = true;
+    u.roles[f.role] = true;
+    if (!u.lastAt || f.created_at > u.lastAt) { u.lastAt = f.created_at; u.lastRating = f.rating; u.lastComment = f.comment; }
+  });
+  voicesCache = Object.values(byUser).map((u) => {
+    const p = adminState.profs.find((x) => x.id === u.user_id) || {};
+    const n = (notes || []).find((x) => x.user_id === u.user_id) || {};
+    return {
+      user_id: u.user_id,
+      name: p.name || 'مستخدم',
+      phone: p.phone || '',
+      role: p.role || (u.roles.driver ? 'driver' : 'rider'),
+      rides: adminState.rides.filter((r) => (r.rider_id === u.user_id || r.driver_id === u.user_id) && r.status === 'finished').length,
+      lastRating: u.lastRating || 0,
+      comment: u.lastComment || (u.comments[0] || ''),
+      wantsCall: u.wantsCall,
+      note: n.note || '',
+      status: n.status || ''
+    };
+  });
+  renderVoices();
+}
+
 function csvDownload(name, header, rows) {
   const esc = (v) => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
   const csv = '\ufeff' + [header.join(',')].concat(rows.map((r) => r.map(esc).join(','))).join('\r\n');
@@ -658,16 +797,170 @@ async function loadAdmin() {
   adminState.days = buildDays(adminState.rides, adminState.profs, daily || []);
   if (!adminState.day) adminState.day = todayKey();
   renderAdmin();
+  loadVoices();
 
   $('#csvRides').onclick = () => {
     const cols = ['created_at', 'status', 'pickup_label', 'dest_label', 'km', 'fare', 'rider_name', 'channel', 'rating', 'accepted_at', 'started_at', 'finished_at'];
     csvDownload('tuktuk-rides', cols, adminState.rides.map((r) => cols.map((c) => r[c])));
+  };
+  $('#csvVoices').onclick = () => {
+    const cols = ['name', 'phone', 'role', 'rides', 'lastRating', 'comment', 'wantsCall', 'note', 'status'];
+    csvDownload('tuktuk-voices', ['الاسم', 'الموبايل', 'الدور', 'عدد المشاوير', 'آخر تقييم', 'التعليق', 'عايز يتكلم', 'ملاحظتك', 'الحالة'],
+      voicesCache.map((v) => [v.name, v.phone, v.role === 'driver' ? 'سواق' : 'راكب', v.rides, v.lastRating, v.comment, v.wantsCall ? 'نعم' : 'لا', v.note, v.status === 'called' ? 'اتكلمت' : v.status === 'no_answer' ? 'مش رد' : v.status === 'call_again' ? 'عايز يتكلم تاني' : '']));
   };
   $('#csvUsage').onclick = () => {
     const cols = ['opens', 'devices', 'signups_rider', 'signups_driver', 'posted', 'accepted', 'finished', 'cancelled', 'collected'];
     const rows = Object.keys(adminState.days).sort().reverse().map((k) => [k].concat(cols.map((c) => adminState.days[k][c])));
     csvDownload('tuktuk-usage', ['day'].concat(cols), rows);
   };
+}
+
+/* ---------- الآراء والتقييم ---------- */
+async function myFeedbackIds() {
+  const { data } = await sb.from('feedback').select('ride_id').eq('user_id', me.id);
+  return new Set((data || []).map((r) => r.ride_id));
+}
+
+function feedbackForm(ride, role, onDone) {
+  const box = el('div', 'fbbox');
+  box.appendChild(el('div', 'muted', role === 'rider'
+    ? 'من ' + (ride.pickup_label || '') + ' إلى ' + (ride.dest_label || '') + ' · ' + ride.fare + ' جنيه'
+    : 'الراكب: ' + (ride.rider_name || '—') + ' · ' + (ride.pickup_label || '') + ' → ' + (ride.dest_label || '')));
+  let stars = 0;
+  const starRow = el('div', 'stars');
+  const paint = () => [...starRow.children].forEach((b, i) => b.classList.toggle('on', i < stars));
+  for (let i = 1; i <= 5; i++) {
+    const b = el('button', null, '★');
+    b.addEventListener('click', () => { stars = i; paint(); });
+    starRow.appendChild(b);
+  }
+  box.appendChild(el('div', 'muted', 'قيّم من ١ لـ ٥:'));
+  box.appendChild(starRow);
+  const ta = el('textarea');
+  ta.placeholder = 'اكتب رأيك في كلمتين (اختياري)';
+  ta.rows = 2;
+  ta.style.cssText = 'width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px;font-family:inherit;font-size:14px';
+  box.appendChild(ta);
+  const callRow = el('label', 'switchrow');
+  const cb = el('input');
+  cb.type = 'checkbox';
+  callRow.appendChild(cb);
+  callRow.appendChild(document.createTextNode(' تحب نكلمك ناخد رأيك بالتليفون؟'));
+  box.appendChild(callRow);
+  const btn = el('button', 'primary', 'ابعت رأيك');
+  btn.addEventListener('click', async () => {
+    if (!stars) { alert('اختار عدد النجوم الأول'); return; }
+    btn.disabled = true;
+    const { error } = await sb.from('feedback').insert({
+      ride_id: ride.id, user_id: me.id, role,
+      rating: stars, comment: ta.value.trim() || null, wants_call: cb.checked
+    });
+    btn.disabled = false;
+    if (error) { alert(error.message); return; }
+    onDone();
+  });
+  box.appendChild(btn);
+  return box;
+}
+
+async function renderMyFeedback(role) {
+  if (!me) return;
+  const cardId = role === 'rider' ? '#riderFeedbackCard' : '#driverFeedbackCard';
+  const holder = role === 'rider' ? '#riderFeedback' : '#driverFeedback';
+  const card = $(cardId);
+  if (!card) return;
+  const done = await myFeedbackIds();
+  const q = role === 'rider'
+    ? sb.from('rides').select('*').eq('rider_id', me.id).eq('status', 'finished').order('created_at', { ascending: false }).limit(5)
+    : sb.from('rides').select('*').eq('driver_id', me.id).eq('status', 'finished').order('created_at', { ascending: false }).limit(5);
+  const { data } = await q;
+  const pending = (data || []).filter((r) => !done.has(r.id));
+  if (!pending.length) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  $(holder).innerHTML = '';
+  $(holder).appendChild(feedbackForm(pending[0], role, () => { renderMyFeedback(role); }));
+}
+
+/* ---------- إشعارات الويب ---------- */
+const VAPID_PUBLIC = 'BP4I-0UNG_upqV-Navpq0mGwL67acAQ3JYNVl47opifpTKL0muiuc5tvGWg_QInlQECh6kB7LI6pyVVuQcNaUUM';
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; ++i) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function pushSupported() {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+
+async function refreshPushState() {
+  const note = $('#pushState'), btn = $('#pushBtn');
+  if (!note || !btn) return;
+  if (!pushSupported()) {
+    note.textContent = 'المتصفح ده مش بيدعم الإشعارات. على الآيفون لازم تثبت التطبيق على الشاشة الرئيسية الأول.';
+    btn.classList.add('hidden');
+    return;
+  }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (sub) {
+    note.textContent = 'الإشعارات شغالة على الجهاز ده ✓ هيتوصلك أي طلب جديد.';
+    btn.textContent = 'اقفل الإشعارات';
+    btn.classList.remove('hidden');
+  } else if (Notification.permission === 'denied') {
+    note.textContent = 'الإشعارات متقفلة من إعدادات المتصفح. افتحها من إعدادات الموقع وبعدين اضغط تشغيل.';
+    btn.textContent = 'جرّب تاني';
+    btn.classList.remove('hidden');
+  } else {
+    note.textContent = 'شغّل الإشعارات عشان يوصلك الطلب وانت مش فاتح التطبيق.';
+    btn.textContent = 'شغّل الإشعارات';
+    btn.classList.remove('hidden');
+  }
+}
+
+async function togglePush() {
+  const btn = $('#pushBtn'), note = $('#pushState');
+  btn.disabled = true;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const existing = await reg.pushManager.getSubscription();
+    if (existing) {
+      await sb.from('push_subs').delete().eq('endpoint', existing.endpoint);
+      await existing.unsubscribe();
+      await refreshPushState();
+      btn.disabled = false;
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      note.textContent = 'من غير إذن الإشعارات مفيش إشعار هيوصلك. تقدر تسمح بيه من إعدادات الموقع.';
+      btn.disabled = false;
+      return;
+    }
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC) });
+    const raw = sub.toJSON();
+    const { error } = await sb.from('push_subs').upsert({
+      driver_id: me.id,
+      endpoint: raw.endpoint,
+      p256dh: raw.keys.p256dh,
+      auth: raw.keys.auth
+    }, { onConflict: 'endpoint' });
+    if (error) { note.textContent = 'حصل خطأ في التسجيل: ' + error.message; btn.disabled = false; return; }
+    await refreshPushState();
+  } catch (err) {
+    note.textContent = 'مش قادر أشغل الإشعارات: ' + (err.message || err);
+  }
+  btn.disabled = false;
+}
+
+$('#pushBtn').addEventListener('click', togglePush);
+
+async function notifyDrivers(rideId) {
+  try { await sb.functions.invoke('notify-drivers', { body: { ride_id: rideId } }); } catch (e) {}
 }
 
 /* install + share */
