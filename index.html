@@ -167,6 +167,12 @@
   <!-- الأدمن -->
   <section id="admin" class="hidden">
     <div class="card">
+      <h2>أرقام الاستخدام (من السيرفر)</h2>
+      <p class="muted">أعداد فقط، من غير أي بيانات شخصية: تسجيلات، طلبات، رحلات خلصت.</p>
+      <div style="overflow:auto;margin-top:8px"><table id="usageTable"></table></div>
+      <button class="ghost" id="usageCsv">تحميل أرقام الاستخدام CSV</button>
+    </div>
+    <div class="card">
       <h2>السجل الكامل (من السيرفر)</h2>
       <div id="adminCounts" class="muted"></div>
       <div style="overflow:auto;margin-top:10px"><table id="adminTable"></table></div>
@@ -457,8 +463,47 @@ async function loadDriver() {
 }
 
 /* ---------- الأدمن ---------- */
+function cairoDay(iso) {
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+}
+
+let usageRows = [];
+function renderUsage(rides, profs) {
+  const days = {};
+  const bump = (d, k) => { if (!d) return; days[d] = days[d] || { signups_rider: 0, signups_driver: 0, posted: 0, accepted: 0, finished: 0, cancelled: 0 }; days[d][k]++; };
+  profs.forEach((p) => bump(cairoDay(p.created_at), p.role === 'driver' ? 'signups_driver' : 'signups_rider'));
+  rides.forEach((r) => {
+    bump(cairoDay(r.created_at), 'posted');
+    if (r.accepted_at) bump(cairoDay(r.accepted_at), 'accepted');
+    if (r.finished_at) bump(cairoDay(r.finished_at), 'finished');
+    if (r.status === 'cancelled') bump(cairoDay(r.created_at), 'cancelled');
+  });
+  const cols = ['signups_rider', 'signups_driver', 'posted', 'accepted', 'finished', 'cancelled'];
+  usageRows = Object.keys(days).sort().reverse().map((d) => Object.assign({ day: d }, days[d]));
+  const t = $('#usageTable'); t.innerHTML = '';
+  const head = el('tr');
+  ['اليوم', 'تسجيل راكب', 'تسجيل سواق', 'طلبات', 'مقبولة', 'خلصت', 'ملغية'].forEach((x) => head.appendChild(el('th', null, x)));
+  t.appendChild(head);
+  usageRows.slice(0, 30).forEach((row) => {
+    const tr = el('tr');
+    [row.day].concat(cols.map((c) => row[c])).forEach((v) => tr.appendChild(el('td', null, String(v))));
+    t.appendChild(tr);
+  });
+  if (!usageRows.length) { const tr = el('tr'); const td = el('td', null, 'مفيش أرقام لسه'); td.colSpan = 7; tr.appendChild(td); t.appendChild(tr); }
+  $('#usageCsv').onclick = () => {
+    const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const csv = '\ufeff' + [['day'].concat(cols).join(',')].concat(usageRows.map((r) => [r.day].concat(cols.map((c) => r[c])).join(','))).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'tuktuk-usage-' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+  };
+}
+
 async function loadAdmin() {
   const { data, error } = await sb.from('rides').select('*').order('created_at', { ascending: false }).limit(500);
+  const { data: profs } = await sb.from('profiles').select('role,created_at');
+  renderUsage(data || [], profs || []);
   if (error) { $('#adminMsg').innerHTML = '<div class="err">' + error.message + '</div>'; return; }
   const rows = data || [];
   const byStatus = rows.reduce((m, r) => (m[r.status] = (m[r.status] || 0) + 1, m), {});
