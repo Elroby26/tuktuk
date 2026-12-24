@@ -1,5 +1,5 @@
 /* تكتك — service worker */
-const VERSION = 'tuktuk-v4';
+const VERSION = 'tuktuk-v5';
 const SHELL = [
   './',
   'index.html',
@@ -86,4 +86,36 @@ self.addEventListener('fetch', (e) => {
         })
     );
   }
+});
+
+
+/* ---------- إشعارات الطلبات ---------- */
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = {}; }
+  const title = d.title || 'طلب تكتك جديد';
+  const body = d.body || 'في طلب مستني سواق';
+  e.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: 'icons/icon-192.png',
+      badge: 'icons/icon-192.png',
+      dir: 'rtl',
+      lang: 'ar',
+      tag: d.ride_id || 'tuktuk-ride',
+      renotify: true,
+      data: { url: d.url || './' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) { if (c.url.indexOf(self.location.origin) === 0) return c.focus(); }
+      return self.clients.openWindow(target);
+    })
+  );
 });
