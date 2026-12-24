@@ -100,6 +100,7 @@
   .voice .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:12px;color:var(--muted)}
   .voice .meta span{background:#f3f4f6;border-radius:8px;padding:3px 8px}
   .voice .meta .callok{background:#fffaeb;color:#92400e;font-weight:700}
+  .voice .meta .callno{background:#f3f4f6;color:#6b7280;font-weight:700}
   .voice .quote{margin-top:8px;font-size:13px;line-height:1.6;color:var(--ink);overflow-wrap:anywhere}
   .voice .btnrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .voice .btnrow .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;font-size:12px}
@@ -244,7 +245,8 @@
       <div class="csvrow">
         <button class="primary" id="csvRides" style="margin-top:0">تنزيل المشاوير CSV</button>
         <button class="ghost" id="csvUsage">تنزيل الأرقام CSV</button>
-        <button class="ghost" id="csvVoices">تنزيل الآراء والاتصالات CSV</button>
+        <button class="ghost" id="csvVoices">تنزيل الآراء CSV (من غير أرقام)</button>
+        <button class="ghost" id="csvContacts">تنزيل جهات الاتصال CSV (بالأرقام)</button>
       </div>
       <div id="adminMsg"></div>
     </div>
@@ -685,6 +687,7 @@ function renderAdmin() {
 }
 
 let voicesCache = [];
+let voicesFilter = 'call';
 function renderVoices() {
   const box = $('#voicesList');
   if (!box) return;
@@ -693,7 +696,20 @@ function renderVoices() {
     box.appendChild(el('div', 'empty', 'مفيش آراء لسه. أول ما حد يقيّم مشوار ويبعت رأيه هيتكتب هنا.'));
     return;
   }
-  voicesCache.forEach((v) => {
+  const callers = voicesCache.filter((v) => v.wantsCall);
+  const chips = el('div', 'daychips');
+  [['call', 'عايزين يتكلموا (' + callers.length + ')'], ['all', 'الكل (' + voicesCache.length + ')']].forEach(([key, label]) => {
+    const b = el('button', 'daychip' + (voicesFilter === key ? ' on' : ''), label);
+    b.addEventListener('click', () => { voicesFilter = key; renderVoices(); });
+    chips.appendChild(b);
+  });
+  box.appendChild(chips);
+  const shown = voicesFilter === 'call' ? callers : voicesCache;
+  if (!shown.length) {
+    box.appendChild(el('div', 'empty', 'محدش قال إنه عايز يتكلم لسه. دوس «الكل» تشوف الباقي.'));
+    return;
+  }
+  shown.forEach((v) => {
     const card = el('div', 'voice');
     const head = el('div', 'vhead');
     head.appendChild(el('div', 'nm', v.name || 'مستخدم'));
@@ -711,6 +727,7 @@ function renderVoices() {
     meta.appendChild(el('span', null, v.rides + ' مشوار'));
     if (v.lastRating) meta.appendChild(el('span', null, '★'.repeat(v.lastRating)));
     if (v.wantsCall) meta.appendChild(el('span', 'callok', 'عايز يتكلم'));
+    else meta.appendChild(el('span', 'callno', 'مش عايز نتصل'));
     if (v.status) meta.appendChild(el('span', null, v.status === 'called' ? 'اتكلمت' : v.status === 'no_answer' ? 'مش رد' : 'عايز يتكلم تاني'));
     card.appendChild(meta);
     if (v.comment) card.appendChild(el('div', 'quote', '«' + v.comment + '»'));
@@ -806,9 +823,14 @@ async function loadAdmin() {
     csvDownload('tuktuk-rides', cols, adminState.rides.map((r) => cols.map((c) => r[c])));
   };
   $('#csvVoices').onclick = () => {
-    const cols = ['name', 'phone', 'role', 'rides', 'lastRating', 'comment', 'wantsCall', 'note', 'status'];
-    csvDownload('tuktuk-voices', ['الاسم', 'الموبايل', 'الدور', 'عدد المشاوير', 'آخر تقييم', 'التعليق', 'عايز يتكلم', 'ملاحظتك', 'الحالة'],
-      voicesCache.map((v) => [v.name, v.phone, v.role === 'driver' ? 'سواق' : 'راكب', v.rides, v.lastRating, v.comment, v.wantsCall ? 'نعم' : 'لا', v.note, v.status === 'called' ? 'اتكلمت' : v.status === 'no_answer' ? 'مش رد' : v.status === 'call_again' ? 'عايز يتكلم تاني' : '']));
+    const status = (s) => s === 'called' ? 'اتكلمت' : s === 'no_answer' ? 'مش رد' : s === 'call_again' ? 'عايز يتكلم تاني' : '';
+    csvDownload('tuktuk-feedback', ['الاسم', 'الدور', 'عدد المشاوير', 'آخر تقييم', 'التعليق', 'عايز يتكلم', 'ملاحظتك', 'الحالة'],
+      voicesCache.map((v) => [v.name, v.role === 'driver' ? 'سواق' : 'راكب', v.rides, v.lastRating, v.comment, v.wantsCall ? 'نعم' : 'لا', v.note, status(v.status)]));
+  };
+  $('#csvContacts').onclick = () => {
+    const status = (s) => s === 'called' ? 'اتكلمت' : s === 'no_answer' ? 'مش رد' : s === 'call_again' ? 'عايز يتكلم تاني' : '';
+    csvDownload('tuktuk-contacts', ['الاسم', 'الموبايل', 'الدور', 'عايز يتكلم', 'الحالة', 'ملاحظتك'],
+      voicesCache.map((v) => [v.name, v.phone, v.role === 'driver' ? 'سواق' : 'راكب', v.wantsCall ? 'نعم' : 'لا', status(v.status), v.note]));
   };
   $('#csvUsage').onclick = () => {
     const cols = ['opens', 'devices', 'signups_rider', 'signups_driver', 'posted', 'accepted', 'finished', 'cancelled', 'collected'];
@@ -877,7 +899,30 @@ async function renderMyFeedback(role) {
     : sb.from('rides').select('*').eq('driver_id', me.id).eq('status', 'finished').order('created_at', { ascending: false }).limit(5);
   const { data } = await q;
   const pending = (data || []).filter((r) => !done.has(r.id));
-  if (!pending.length) { card.style.display = 'none'; return; }
+  if (!pending.length) {
+    // مفيش رأي مستني — بس نقدر نغيّر اختيار الاتصال في أي وقت
+    const { data: mine } = await sb.from('feedback').select('wants_call').eq('user_id', me.id).limit(1);
+    if (mine && mine.length) {
+      card.style.display = 'block';
+      const holder2 = $(holder);
+      holder2.innerHTML = '';
+      const row = el('label', 'switchrow');
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = !!mine[0].wants_call;
+      box.addEventListener('change', async () => {
+        const { error } = await sb.from('feedback').update({ wants_call: box.checked }).eq('user_id', me.id);
+        if (error) alert(error.message);
+      });
+      row.appendChild(box);
+      row.appendChild(document.createTextNode(' تحب نكلمك ناخد رأيك بالتليفون؟'));
+      holder2.appendChild(row);
+      holder2.appendChild(el('p', 'muted', 'تقدر تغيّر الاختيار ده في أي وقت.'));
+    } else {
+      card.style.display = 'none';
+    }
+    return;
+  }
   card.style.display = 'block';
   $(holder).innerHTML = '';
   $(holder).appendChild(feedbackForm(pending[0], role, () => { renderMyFeedback(role); }));
