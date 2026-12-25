@@ -106,6 +106,10 @@
   .voice .btnrow .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;font-size:12px}
   .voice .btnrow .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .voice .btnrow .ghost{width:auto;margin-top:0;padding:6px 12px;font-size:12px}
+  .pwpanel{position:fixed;inset:auto 0 0 0;margin:0 auto;max-width:520px;background:#fff;border:2px solid var(--gold);border-radius:18px 18px 0 0;padding:16px;z-index:60;box-shadow:0 -8px 30px rgba(17,24,39,.25)}
+  .pwpanel .pwtitle{font-weight:800;font-size:14px;margin-bottom:6px}
+  .pwpanel .pwcode{font-family:ui-monospace,monospace;font-size:26px;font-weight:800;letter-spacing:2px;background:#fffaeb;border:1px dashed var(--gold);border-radius:12px;padding:10px;text-align:center;direction:ltr;margin:8px 0}
+  .pwpanel p{font-size:12px;margin:0}
 </style>
 </head>
 <body>
@@ -171,6 +175,18 @@
   </section>
 
   <!-- الراكب -->
+  <section id="newpass" class="hidden">
+    <div class="card">
+      <h2>اختار باسورد جديد</h2>
+      <p class="muted">الأدمن عملك باسورد مؤقت. اختار باسورد جديد دلوقتي، والباسورد المؤقت هيبطّل شغل بعد كده.</p>
+      <label>الباسورد الجديد</label>
+      <input id="np1" type="password" dir="ltr" autocomplete="new-password" placeholder="٦ حروف على الأقل" />
+      <label>اكتبه تاني</label>
+      <input id="np2" type="password" dir="ltr" autocomplete="new-password" />
+      <button class="primary" id="npBtn">احفظ الباسورد وكمّل</button>
+      <div id="npMsg"></div>
+    </div>
+  </section>
   <section id="rider" class="hidden">
     <div class="card" id="riderActive"></div>
     <div class="card hidden" id="mapCard">
@@ -331,7 +347,7 @@ function renderMap(ride) {
 function hideMap() { $('#mapCard').classList.add('hidden'); }
 
 function show(id) {
-  ['auth', 'rider', 'driver', 'admin'].forEach((s) => $('#' + s).classList.toggle('hidden', s !== id));
+  ['auth', 'newpass', 'rider', 'driver', 'admin'].forEach((s) => $('#' + s).classList.toggle('hidden', s !== id));
 }
 
 async function boot() {
@@ -344,6 +360,7 @@ async function boot() {
   isAdmin = !!a || new URLSearchParams(location.search).get('admin') === '1';
   $('#who').textContent = (p?.name || me.email) + (p ? ' · ' + (p.role === 'driver' ? 'سواق' : 'راكب') : '');
   $('#logout').classList.remove('hidden');
+  if (p && p.must_change_password) { show('newpass'); return; }
   if (isAdmin) { show('admin'); loadAdmin(); }
   else if (p?.role === 'driver') { show('driver'); loadDriver(); }
   else { show('rider'); loadRider(); }
@@ -806,6 +823,24 @@ async function loadVoices() {
   renderVoices();
 }
 
+function showTempPassword(name, password) {
+  let panel = document.getElementById('pwPanel');
+  if (!panel) {
+    panel = el('div');
+    panel.id = 'pwPanel';
+    panel.className = 'pwpanel';
+    document.body.appendChild(panel);
+  }
+  panel.innerHTML = '';
+  panel.appendChild(el('div', 'pwtitle', 'باسورد مؤقت لـ ' + name));
+  panel.appendChild(el('div', 'pwcode', password));
+  panel.appendChild(el('p', 'muted', 'اقراه عليه في التليفون. هيُطلب منه يغيّره أول ما يدخل، وبعد كده الباسورد ده مش هينفع. لو قفلت الرسالة دي مش هتظهر تاني.'));
+  const btn = el('button', 'primary', 'قفل الرسالة');
+  btn.style.marginTop = '8px';
+  btn.addEventListener('click', () => panel.remove());
+  panel.appendChild(btn);
+}
+
 async function resetPassword(userId, name) {
   if (!confirm('تعمل باسورد جديد لـ ' + name + '؟ الباسورد القديم هيبطّل شغل.')) return;
   const { data, error } = await sb.functions.invoke('admin-reset-password', { body: { user_id: userId } });
@@ -813,7 +848,7 @@ async function resetPassword(userId, name) {
     alert('مش قادر أعمله باسورد جديد: ' + (error ? error.message : (data && data.error) || 'خطأ غير معروف'));
     return;
   }
-  alert('الباسورد الجديد لـ ' + name + ':\n\n' + data.password + '\n\nاقراه عليه في التليفون، وقوله يغيّره بعد ما يدخل.');
+  showTempPassword(name, data.password);
 }
 
 function csvDownload(name, header, rows) {
@@ -857,6 +892,22 @@ async function loadAdmin() {
     csvDownload('tuktuk-usage', ['day'].concat(cols), rows);
   };
 }
+
+/* ---------- تغيير الباسورد المؤقت ---------- */
+$('#npBtn').addEventListener('click', async () => {
+  const a = $('#np1').value, b = $('#np2').value;
+  const msg = $('#npMsg');
+  msg.innerHTML = '';
+  if (a.length < 6) { msg.innerHTML = '<div class="err">الباسورد لازم ٦ حروف على الأقل.</div>'; return; }
+  if (a !== b) { msg.innerHTML = '<div class="err">الباسوردين مش زي بعض.</div>'; return; }
+  $('#npBtn').disabled = true;
+  const { error } = await sb.auth.updateUser({ password: a });
+  if (error) { msg.innerHTML = '<div class="err">' + error.message + '</div>'; $('#npBtn').disabled = false; return; }
+  await sb.from('profiles').update({ must_change_password: false }).eq('id', me.id);
+  $('#npBtn').disabled = false;
+  $('#np1').value = ''; $('#np2').value = '';
+  await boot();
+});
 
 /* ---------- الآراء والتقييم ---------- */
 async function myFeedbackIds() {
